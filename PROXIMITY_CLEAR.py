@@ -3,6 +3,7 @@ import sys
 import ctypes
 import math
 import random
+import re
 import threading
 import subprocess
 import webbrowser
@@ -16,13 +17,14 @@ import hashlib
 import datetime
 import zipfile
 import shutil
+import tkinter as tk
 import customtkinter as ctk
 from PIL import Image
 import pystray
 import psutil
 
 
-CURRENT_VERSION = "1.12.0"
+CURRENT_VERSION = "1.13.0"
 
 BUNDLED_ENGINE_VERSIONS = {
     "tg":     "1.11.1",
@@ -50,6 +52,8 @@ COLOR_FRAME     = "#0c0d14"
 COLOR_BORDER    = "#1b142c"
 COLOR_ACCENT    = "#ff0844"
 FONT_NAME       = "Segoe UI"
+COLOR_ACCENT_HOVER = "#0b2e35"
+COLOR_GLOW         = "#004455"
 
 WINDOW_SIZE_NORMAL    = (460, 650)
 WINDOW_SIZE_INSTALLER = (800, 600)
@@ -340,6 +344,80 @@ SERVICE_PROCESS_NAMES = {
 }
 
 
+# ───────────────────────── НОВОГОДНЯЯ ТЕМА ─────────────────────────
+NY_RED, NY_GOLD, NY_GREEN = "#ff5263", "#ffc94d", "#3ddc84"
+NY_VIOLET, NY_PINK        = "#c77dff", "#ff6fb5"
+NY_LIGHTS = [NY_RED, NY_GOLD, NY_GREEN, NY_VIOLET, NY_PINK]
+NEW_YEAR  = False
+
+NY_ACCENTS = {
+    "happ": NY_RED, "tg": NY_GOLD, "zprtx": NY_GREEN, "warp": NY_VIOLET,
+    "panic": NY_RED, "settings": NY_GREEN, "patchnotes": NY_GOLD, "lang": NY_PINK,
+}
+
+_CLASSIC_THEME = {
+    "COLOR_MAIN":         COLOR_MAIN,
+    "COLOR_SECONDARY":    COLOR_SECONDARY,
+    "COLOR_BORDER":       COLOR_BORDER,
+    "COLOR_ACCENT_HOVER": COLOR_ACCENT_HOVER,
+    "COLOR_GLOW":         COLOR_GLOW,
+    "PULSE_COLORS":       list(PULSE_COLORS),
+}
+_NEW_YEAR_THEME = {
+    "COLOR_MAIN":         NY_GOLD,
+    "COLOR_SECONDARY":    "#b3263a",
+    "COLOR_BORDER":       "#33202a",
+    "COLOR_ACCENT_HOVER": "#35270a",
+    "COLOR_GLOW":         "#4d3500",
+    "PULSE_COLORS":       [NY_RED, "#ff8a4d", NY_GOLD, "#a8e063",
+                           NY_GREEN, NY_VIOLET, NY_PINK, NY_RED],
+}
+_CLASSIC_ENGINE_COLOR = PATCHNOTE_TYPE_COLORS["engine_update"]
+
+
+def apply_theme(new_year):
+    global NEW_YEAR
+    NEW_YEAR = bool(new_year)
+    theme = _NEW_YEAR_THEME if NEW_YEAR else _CLASSIC_THEME
+    for name, value in theme.items():
+        globals()[name] = list(value) if isinstance(value, list) else value
+    PATCHNOTE_TYPE_COLORS["engine_update"] = NY_GOLD if NEW_YEAR else _CLASSIC_ENGINE_COLOR
+
+
+def accent_for(key):
+    return NY_ACCENTS.get(key, COLOR_MAIN) if NEW_YEAR else COLOR_MAIN
+
+
+def _ru_days(n):
+    if 11 <= n % 100 <= 14:
+        return "дней"
+    if n % 10 == 1:
+        return "день"
+    if 2 <= n % 10 <= 4:
+        return "дня"
+    return "дней"
+
+
+def new_year_line(lang, today=None):
+    """Строка под заголовком. Дата берётся из настроек ПК пользователя."""
+    today = today or datetime.date.today()
+    if today.month == 1:
+        return "С Новым годом всех!" if lang == "RU" else "Happy New Year, everyone!"
+    days = (datetime.date(today.year + 1, 1, 1) - today).days
+    if lang == "RU":
+        return f"До Нового года: {days} {_ru_days(days)}"
+    return f"{days} {'day' if days == 1 else 'days'} until New Year"
+
+
+def new_year_greeting(lang, today=None):
+    """Поздравление в шапке настроек."""
+    today = today or datetime.date.today()
+    if today.month == 1:
+        return f"С Новым {today.year} годом!" if lang == "RU" else f"Happy New Year {today.year}!"
+    year = today.year + 1
+    return f"С наступающим {year}!" if lang == "RU" else f"Season's greetings! {year} is coming"
+
+
 def color_fade(c1, c2, steps):
     r1, g1, b1 = int(c1[1:3], 16), int(c1[3:5], 16), int(c1[5:7], 16)
     r2, g2, b2 = int(c2[1:3], 16), int(c2[3:5], 16), int(c2[5:7], 16)
@@ -374,9 +452,248 @@ def play_ui_sound(sound_type):
         "master":  "master.wav",
         "warning": "warning.wav",
     }
-    path = resource_path(os.path.join("sounds", sound_map.get(sound_type, "")))
+    name = sound_map.get(sound_type, "")
+    path = resource_path(os.path.join("sounds", name))
+    if NEW_YEAR and name:
+        festive = resource_path(os.path.join("sounds", "newyear", name))
+        if os.path.exists(festive):
+            path = festive
     if os.path.exists(path):
         threading.Thread(target=winsound.PlaySound, args=(path, winsound.SND_FILENAME), daemon=True).start()
+
+
+NOTES_WHEEL_STEP = 90     # пикселей ленты новостей на один щелчок колеса
+
+
+def wheel_scroll(canvas, delta):
+    """Прокрутка на заметный шаг, независимо от yscrollincrement холста."""
+    box = canvas.bbox("all")
+    if not box or not delta:
+        return
+    total = box[3] - box[1]
+    if total <= canvas.winfo_height():
+        return
+    step = delta / 120 * NOTES_WHEEL_STEP * max(1.0, canvas.winfo_fpixels("1i") / 96.0)
+    canvas.yview_moveto(max(0.0, canvas.yview()[0] - step / total))
+
+
+class NotesScrollFrame(ctk.CTkScrollableFrame):
+    """Лента новостей с быстрой прокруткой колесом."""
+
+    def _mouse_wheel_all(self, event):
+        w = event.widget
+        while w is not None and not isinstance(w, str):
+            if w is self._parent_canvas:
+                wheel_scroll(self._parent_canvas, event.delta)
+                return
+            w = getattr(w, "master", None)
+
+
+_NOTE_URL_RE = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_NAV_KEYS = {
+    "Left", "Right", "Up", "Down", "Home", "End", "Prior", "Next",
+    "Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+    "Caps_Lock", "Num_Lock", "ISO_Left_Tab",
+}
+
+
+def _note_url_at(inner, index):
+    for tag in inner.tag_names(index):
+        if tag.startswith("url"):
+            ranges = inner.tag_ranges(tag)
+            if ranges:
+                return inner.get(ranges[0], ranges[1])
+    return None
+
+
+def _copy_to_clipboard(widget, text):
+    if not text:
+        return
+    try:
+        widget.clipboard_clear()
+        widget.clipboard_append(text)
+        widget.update_idletasks()
+    except Exception:
+        pass
+
+
+def attach_selectable_note_text(parent, text, lang, width=460, on_fit=None):
+    box = ctk.CTkTextbox(
+        parent,
+        width=width,
+        height=36,
+        font=("Segoe UI Emoji", 11),
+        fg_color="#15151c",
+        text_color="#aaaabb",
+        border_width=0,
+        corner_radius=0,
+        border_spacing=0,
+        activate_scrollbars=False,
+        wrap="word",
+        insertwidth=0,
+        padx=0,
+        pady=0,
+        undo=False,
+    )
+    box.pack(fill="x", pady=(4, 0))
+    box.insert("1.0", text)
+    inner = box._textbox
+    inner.configure(cursor="xterm", insertofftime=0)
+    inner.tag_configure("link", foreground=COLOR_MAIN, underline=True)
+
+    press = {"x": 0, "y": 0}
+
+    def on_link_press(event):
+        press["x"] = event.x
+        press["y"] = event.y
+
+    def on_link_release(event, url):
+        if abs(event.x - press["x"]) < 5 and abs(event.y - press["y"]) < 5:
+            play_ui_sound("click")
+            webbrowser.open(url)
+
+    for match in _NOTE_URL_RE.finditer(text):
+        url = match.group(0).rstrip(".,;:!?)]}\"'>")
+        if not url:
+            continue
+        start = f"1.0+{match.start()}c"
+        end = f"1.0+{match.start() + len(url)}c"
+        tag = f"url{match.start()}"
+        inner.tag_add("link", start, end)
+        inner.tag_add(tag, start, end)
+        inner.tag_bind(tag, "<Button-1>", on_link_press)
+        inner.tag_bind(tag, "<ButtonRelease-1>", lambda e, u=url: on_link_release(e, u))
+        inner.tag_bind(tag, "<Enter>", lambda e: inner.configure(cursor="hand2"))
+        inner.tag_bind(tag, "<Leave>", lambda e: inner.configure(cursor="xterm"))
+
+    def readonly_key(event):
+        if event.keysym in _NAV_KEYS:
+            return
+        if bool(event.state & 0x4) and event.keysym.lower() in ("c", "a", "insert"):
+            return
+        return "break"
+
+    def select_all(_event=None):
+        inner.tag_add("sel", "1.0", "end-1c")
+        inner.mark_set("insert", "1.0")
+        return "break"
+
+    def copy_sel(_event=None):
+        try:
+            sel = inner.get("sel.first", "sel.last")
+        except Exception:
+            return "break"
+        _copy_to_clipboard(inner, sel)
+        return "break"
+
+    inner.bind("<Key>", readonly_key)
+    inner.bind("<Control-a>", select_all)
+    inner.bind("<Control-A>", select_all)
+    inner.bind("<Control-c>", copy_sel)
+    inner.bind("<Control-C>", copy_sel)
+
+    menu = tk.Menu(inner, tearoff=0)
+
+    def show_menu(event):
+        index = inner.index(f"@{event.x},{event.y}")
+        url = _note_url_at(inner, index)
+        menu.delete(0, "end")
+        loc = LOCALES.get(lang, LOCALES["RU"])
+        if url:
+            menu.add_command(label=loc["open_link"], command=lambda u=url: webbrowser.open(u))
+            menu.add_command(label=loc["copy_link"], command=lambda u=url: _copy_to_clipboard(inner, u))
+        try:
+            sel = inner.get("sel.first", "sel.last")
+        except Exception:
+            sel = ""
+        menu.add_command(
+            label=loc["copy"],
+            command=lambda: _copy_to_clipboard(inner, sel or inner.get("1.0", "end-1c")),
+        )
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    inner.bind("<Button-3>", show_menu)
+
+    def forward_wheel(event):
+        w = parent
+        canvas = None
+        while w is not None:
+            canvas = getattr(w, "_parent_canvas", None)
+            if canvas is not None:
+                break
+            w = getattr(w, "master", None)
+        if canvas is not None:
+            wheel_scroll(canvas, event.delta)
+        return "break"
+
+    inner.bind("<MouseWheel>", forward_wheel)
+
+    fit = {"w": 0, "h": 0, "job": None}
+
+    def widget_scale():
+        # CTkTextbox.configure(height=...) takes LOGICAL pixels and multiplies by the
+        # DPI scale itself, while Text.count(...) returns PHYSICAL pixels.
+        try:
+            return float(box._get_widget_scaling()) or 1.0
+        except Exception:
+            pass
+        try:
+            return max(1.0, inner.winfo_fpixels("1i") / 96.0)
+        except Exception:
+            return 1.0
+
+    def fit_height():
+        fit["job"] = None
+        try:
+            if not inner.winfo_exists():
+                return
+            inner.update_idletasks()
+            # Not laid out yet: wrapping would be computed for a tiny width.
+            # <Configure> fires again once the real width is known.
+            if inner.winfo_width() < 80:
+                return
+            counted = inner.count("1.0", "end", "ypixels")
+            px = counted[0] if counted else 0
+            if px <= 0:
+                return
+            new_h = max(24, int(math.ceil(px / widget_scale())) + 6)
+            if new_h != fit["h"]:
+                fit["h"] = new_h
+                box.configure(height=new_h)
+                if on_fit is not None:
+                    try:
+                        box.after(10, on_fit)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def schedule_fit(delay=15):
+        if fit["job"] is not None:
+            try:
+                box.after_cancel(fit["job"])
+            except Exception:
+                pass
+        try:
+            fit["job"] = box.after(delay, fit_height)
+        except Exception:
+            fit["job"] = None
+
+    def on_text_configure(event):
+        # Only re-measure when the WIDTH changed (height changes come from us).
+        if event.width != fit["w"]:
+            fit["w"] = event.width
+            schedule_fit()
+
+    inner.bind("<Configure>", on_text_configure, add="+")
+
+    # Safety passes: fonts (emoji fallback) may finish loading after the first layout.
+    for delay in (60, 250, 700):
+        box.after(delay, schedule_fit)
+    return box
 
 
 LOCALES = {
@@ -431,6 +748,9 @@ LOCALES = {
         "launcher_zapret_btn": "ZAPRET",
         "launcher_zapret_sub": "by author Flowseal",
         "settings_title":            "SETTINGS",
+        "settings_section_theme":    "APPEARANCE",
+        "settings_newyear":          "New Year theme",
+        "settings_newyear_hint":     "Snow, garland, fir trees and a New Year countdown",
         "settings_close":            "Close",
         "settings_section_app":      "APPLICATION",
         "settings_autostart":        "Launch on Windows startup",
@@ -442,12 +762,15 @@ LOCALES = {
         "settings_auto_tg":          "TG Proxy",
         "settings_auto_zprtx":       "YouTube + Discord ZPRTX",
         "settings_auto_warp":        "Cloudflare WARP",
-        "settings_auto_zprtx_hint":  "Still asks ZPRTX or ZAPRET on every start",
+        "settings_auto_zprtx_hint":  "Pick a tool below. If none is picked, the choice window appears as usual",
         "patchnotes_title":   "NEWS",
         "patchnotes_close":   "Menu",
         "patchnotes_empty":   "No updates yet.\nWe'll post news about engine\nupdates and features here.",
         "patchnotes_issue":   "SOMETHING'S NOT WORKING",
         "patchnotes_donate":  "SUPPORT THE AUTHOR",
+        "copy":               "Copy",
+        "copy_link":          "Copy link",
+        "open_link":          "Open link",
         "eng_upd_title":       "TOOLS UPDATE",
         "eng_upd_msg":         "New versions of built-in tools are available. Update them to keep everything running smoothly.",
         "eng_upd_btn":         "UPDATE NOW",
@@ -505,6 +828,9 @@ LOCALES = {
         "launcher_zapret_btn": "ZAPRET",
         "launcher_zapret_sub": "от автор. Flowseal",
         "settings_title":            "НАСТРОЙКИ",
+        "settings_section_theme":    "ОФОРМЛЕНИЕ",
+        "settings_newyear":          "Новогодняя тема",
+        "settings_newyear_hint":     "Снег, гирлянда, ёлочки и отсчёт до Нового года",
         "settings_close":            "Закрыть",
         "settings_section_app":      "ПРИЛОЖЕНИЕ",
         "settings_autostart":        "Запуск вместе с Windows",
@@ -516,12 +842,15 @@ LOCALES = {
         "settings_auto_tg":          "TG Прокси",
         "settings_auto_zprtx":       "ZPRTX",
         "settings_auto_warp":        "Cloudflare WARP",
-        "settings_auto_zprtx_hint":  "Окно выбора ZPRTX/ZAPRET всё равно появится",
+        "settings_auto_zprtx_hint":  "Выберите утилиту ниже. Без выбора появится окно выбора, как обычно",
         "patchnotes_title":   "НОВОСТИ",
         "patchnotes_close":   "В меню",
         "patchnotes_empty":   "Пока нет обновлений.\nЗдесь будут новости об апдейтах\nи новых функциях.",
         "patchnotes_issue":   "ЧТО ТО НЕ РАБОТАЕТ",
         "patchnotes_donate":  "ПОДДЕРЖАТЬ АВТОРА",
+        "copy":               "Копировать",
+        "copy_link":          "Копировать ссылку",
+        "open_link":          "Открыть ссылку",
         "eng_upd_title":       "ОБНОВЛЕНИЕ УТИЛИТ",
         "eng_upd_msg":         "Доступны новые версии встроенных утилит. Обновите их, чтобы всё работало стабильно.",
         "eng_upd_btn":         "ОБНОВИТЬ СЕЙЧАС",
@@ -529,6 +858,251 @@ LOCALES = {
         "eng_upd_downloading": "Загрузка...",
     },
 }
+
+
+def draw_tree(canvas, x, base_y, h, tags="deco"):
+    """Ёлка с игрушками и звездой. x — центр, base_y — низ ствола, h — высота."""
+    w = h * 0.72
+    canvas.create_rectangle(x - h*0.06, base_y - h*0.14, x + h*0.06, base_y,
+                            fill="#5a3b28", outline="", tags=tags)
+    for top, bottom, half, color in ((0.46, 0.12, 0.50, "#146b43"),
+                                     (0.66, 0.32, 0.40, "#1a8250"),
+                                     (0.86, 0.52, 0.29, "#22995f")):
+        canvas.create_polygon(x, base_y - h*top,
+                              x + w*half, base_y - h*bottom,
+                              x - w*half, base_y - h*bottom,
+                              fill=color, outline="", tags=tags)
+    r = max(1.5, h * 0.045)
+    for i, (dx, dy) in enumerate(((-0.20, 0.20), (0.18, 0.23), (0.04, 0.40),
+                                  (-0.10, 0.55), (0.11, 0.62))):
+        bx, by = x + w*dx, base_y - h*dy
+        canvas.create_oval(bx-r, by-r, bx+r, by+r,
+                           fill=NY_LIGHTS[i % len(NY_LIGHTS)], outline="", tags=tags)
+    sy, sr = base_y - h*0.89, h * 0.11
+    points = []
+    for i in range(10):
+        radius = sr if i % 2 == 0 else sr * 0.45
+        angle = -math.pi/2 + i * math.pi/5
+        points += [x + radius*math.cos(angle), sy + radius*math.sin(angle)]
+    canvas.create_polygon(points, fill=NY_GOLD, outline="", tags=tags)
+
+
+class FestiveCanvas(ctk.CTkCanvas):
+    """Холст со снегом, гирляндой и ёлками. Все размеры задаются в логических пикселях."""
+    FRAME_MS = 33
+
+    def __init__(self, master, height, width=100, bg=None, snow=0, garland=False,
+                 trees=(), ground=False):
+        try:
+            scale = float(ctk.ScalingTracker.get_widget_scaling(master)) or 1.0
+        except Exception:
+            scale = 1.0
+        self.s = scale
+        super().__init__(master, width=int(width*scale), height=int(height*scale),
+                         bg=bg or COLOR_FRAME, highlightthickness=0, bd=0)
+        self._snow_count = snow
+        self._garland    = garland
+        self._trees      = trees          # (доля ширины, высота ёлки)
+        self._ground     = ground
+        self._flakes     = []
+        self._bulbs      = []
+        self._burst      = []
+        self._cw = self._ch = 0
+        self._frame_no   = 0
+        self._job        = None
+        self.bind("<Configure>", self._layout)
+        self._job = self.after(self.FRAME_MS, self._tick)
+
+    def destroy(self):
+        if self._job is not None:
+            try:
+                self.after_cancel(self._job)
+            except Exception:
+                pass
+            self._job = None
+        super().destroy()
+
+    # ── построение ──
+    def _layout(self, event):
+        if (event.width, event.height) == (self._cw, self._ch):
+            return
+        self._cw, self._ch = event.width, event.height
+        self.delete("deco", "snow")
+        self._flakes, self._bulbs = [], []
+        s = self.s
+
+        for _ in range(self._snow_count):
+            r = random.uniform(0.8, 2.3) * s
+            x = random.uniform(0, self._cw)
+            y = random.uniform(0, self._ch)
+            item = self.create_oval(x-r, y-r, x+r, y+r, outline="", tags="snow",
+                                    fill=random.choice(["#ffffff", "#dfe6ee", "#9fa6b2"]))
+            self._flakes.append([item, x, y, r, random.uniform(0.25, 0.8)*s,
+                                 random.uniform(0, 6.3)])
+
+        if self._ground:
+            h, w = self._ch, self._cw
+            self.create_polygon(0, h, 0, h - 9*s, w*0.12, h - 14*s, w*0.30, h - 6*s,
+                                w*0.50, h - 5*s, w*0.70, h - 6*s, w*0.88, h - 14*s,
+                                w, h - 8*s, w, h, smooth=True,
+                                fill="#dfeaf5", outline="", tags="deco")
+
+        for relx, tree_h in self._trees:
+            draw_tree(self, self._cw * relx, self._ch - 5*s, tree_h * s)
+
+        if self._garland:
+            self._draw_garland()
+        self.on_layout()
+
+    def _draw_garland(self):
+        s, w = self.s, self._cw
+        spans = max(1, round(w / (130*s)))
+        step = w / spans
+        top, sag = 2*s, 8*s
+        n = 0
+        for i in range(spans):
+            x0 = i * step
+            wire = []
+            for k in range(11):
+                t = k / 10
+                wire += [x0 + step*t, top + 4*sag*t*(1-t)]
+            self.create_line(wire, fill="#4a5a4a", width=max(1, s), tags="deco")
+            for t in (0.14, 0.38, 0.62, 0.86):
+                x = x0 + step*t
+                y = top + 4*sag*t*(1-t)
+                color = NY_LIGHTS[n % len(NY_LIGHTS)]
+                item = self.create_oval(x - 3*s, y, x + 3*s, y + 8*s,
+                                        fill=color, outline="", tags="deco")
+                self._bulbs.append((item, color, color_fade(color, COLOR_BG, 5)[2]))
+                n += 1
+
+    def on_layout(self):
+        """Для наследников: дорисовать своё после построения."""
+
+    def on_frame(self, frame_no):
+        """Для наследников: своя анимация."""
+
+    def burst(self, x, y, count=60):
+        """Снежный взрыв из точки (x, y)."""
+        s = self.s
+        for _ in range(count):
+            angle = random.uniform(0, 2*math.pi)
+            speed = random.uniform(2, 9) * s
+            r = random.uniform(1.2, 3.2) * s
+            item = self.create_oval(x-r, y-r, x+r, y+r, fill="#ffffff", outline="", tags="burst")
+            self._burst.append([item, speed*math.cos(angle), speed*math.sin(angle),
+                                random.randint(18, 34)])
+
+    # ── анимация ──
+    def _tick(self):
+        try:
+            if not self.winfo_exists():
+                return
+            if not self.winfo_viewable():          # окно в трее — не тратим процессор
+                self._job = self.after(500, self._tick)
+                return
+            self._frame_no += 1
+            for flake in self._flakes:
+                item, x, y, r, speed, phase = flake
+                y += speed
+                x += math.sin(y / (18*self.s) + phase) * 0.35
+                if y > self._ch + r:
+                    y, x = -r, random.uniform(0, self._cw)
+                flake[1], flake[2] = x, y
+                self.coords(item, x-r, y-r, x+r, y+r)
+            if self._frame_no % 14 == 0:
+                shift = (self._frame_no // 14) % 2
+                for i, (item, bright, dim) in enumerate(self._bulbs):
+                    self.itemconfig(item, fill=bright if i % 2 == shift else dim)
+            for p in self._burst[:]:
+                item, vx, vy, life = p
+                self.move(item, vx, vy)
+                p[1], p[2], p[3] = vx*0.92, vy*0.92 + 0.15*self.s, life - 1
+                if p[3] <= 0:
+                    self.delete(item)
+                    self._burst.remove(p)
+            self.on_frame(self._frame_no)
+            self._job = self.after(self.FRAME_MS, self._tick)
+        except tk.TclError:
+            self._job = None
+
+
+class NewYearHeader(FestiveCanvas):
+    """Шапка главного экрана: гирлянда, снег, заголовок и отсчёт."""
+
+    def __init__(self, master, lang):
+        super().__init__(master, height=128, width=386, snow=28, garland=True)
+        self.lang = lang
+        self._pulse = 0
+
+    def on_layout(self):
+        cx, s = self._cw / 2, self.s
+        self.delete("title", "sub", "count")
+        self.create_text(cx, 57*s, text="PROXIMITY", fill=PULSE_COLORS[self._pulse],
+                         font=(FONT_NAME, -int(34*s), "bold"), tags="title")
+        self.create_text(cx, 87*s, text="A G G R E G A T O R", fill="#6c6c7d",
+                         font=(FONT_NAME, -int(11*s), "bold"), tags="sub")
+        self.create_text(cx, 112*s, text=new_year_line(self.lang), fill="#ffffff",
+                         font=(FONT_NAME, -int(14*s), "bold"), tags="count")
+
+    def on_frame(self, frame_no):
+        if frame_no % 4 == 0:
+            self._pulse = (self._pulse + 1) % len(PULSE_COLORS)
+            self.itemconfig("title", fill=PULSE_COLORS[self._pulse])
+        if frame_no % 30 == 0:                     # дата могла смениться
+            self.itemconfig("count", text=new_year_line(self.lang))
+
+    def set_lang(self, lang):
+        self.lang = lang
+        self.itemconfig("count", text=new_year_line(lang))
+
+
+class NewYearFooter(FestiveCanvas):
+    """Низ главного экрана: сугроб, ёлки и подпись."""
+
+    def __init__(self, master):
+        super().__init__(master, height=48, width=382, snow=14, ground=True,
+                         trees=((0.08, 40), (0.18, 28), (0.82, 28), (0.92, 40)))
+
+    def on_layout(self):
+        self.create_text(self._cw / 2, self._ch - 25*self.s, text="by shprot", fill="#8a8a9c",
+                         font=(FONT_NAME, -int(11*self.s), "italic"), tags="deco")
+
+
+def tree_strip(parent, bg, height=38):
+    """Три маленькие ёлки для шапок и подвалов окон."""
+    return FestiveCanvas(parent, height=height, width=140, bg=bg,
+                         trees=((0.27, height*0.60), (0.50, height*0.80), (0.73, height*0.60)))
+
+
+NY_POPUP_HEAD  = 33     # гирлянда сверху всплывающего окна
+NY_POPUP_FOOT  = 35     # сугроб с ёлками снизу
+NY_POPUP_EXTRA = NY_POPUP_HEAD + NY_POPUP_FOOT
+
+
+def popup_extra():
+    """Насколько выше делать всплывающее окно, чтобы поместились украшения."""
+    return NY_POPUP_EXTRA if NEW_YEAR else 0
+
+
+def decorate_popup(frame):
+    """Гирлянда, снег и ёлки в рамке окна. Вызывать до упаковки остального содержимого."""
+    if not NEW_YEAR:
+        return
+    FestiveCanvas(frame, height=28, width=280, snow=16, garland=True
+                  ).pack(side="top", fill="x", padx=14, pady=(5, 0))
+    FestiveCanvas(frame, height=30, width=280, snow=10, ground=True,
+                  trees=((0.10, 27), (0.21, 19), (0.79, 19), (0.90, 27))
+                  ).pack(side="bottom", fill="x", padx=14, pady=(0, 5))
+
+
+def popup_intro_canvas(window, width, height):
+    """Холст для вступительной анимации окна; в новогодней теме — со снегом и ёлками."""
+    if NEW_YEAR:
+        return FestiveCanvas(window, height=height, width=width, bg=COLOR_BG, snow=45,
+                             garland=True, ground=True,
+                             trees=((0.09, 52), (0.21, 36), (0.79, 36), (0.91, 52)))
+    return ctk.CTkCanvas(window, bg=COLOR_BG, highlightthickness=0, width=width, height=height)
 
 
 class BubbleBackground(ctk.CTkCanvas):
@@ -542,10 +1116,32 @@ class BubbleBackground(ctk.CTkCanvas):
         self.width  = event.width
         self.height = event.height
         if not self.bubbles:
-            for _ in range(30):
-                self._spawn(init=True)
+            self._fill()
+
+    def _fill(self):
+        for _ in range(90 if NEW_YEAR else 30):
+            self._spawn(init=True)
+
+    def reset(self):
+        """Перестроить фон после смены темы."""
+        self.delete("all")
+        self.bubbles.clear()
+        self._fill()
 
     def _spawn(self, init=False):
+        if NEW_YEAR:
+            r = random.randint(1, 4)
+            x = random.randint(0, max(100, getattr(self, "width", 300)))
+            y = random.randint(0, getattr(self, "height", 500)) if init else -random.randint(5, 60)
+            color = random.choice(["#ffffff", "#ffffff", "#dfe6ee", "#a9b0bc"])
+            core_id = self.create_oval(x-r, y-r, x+r, y+r, fill=color, outline="")
+            self.bubbles.append({
+                "glow_id": None, "core_id": core_id, "x": x, "y": y, "r": r,
+                "speed": -random.uniform(0.4, 0.5 + r*0.35),   # минус — падает вниз
+                "color": color, "swing_offset": random.uniform(0, 10),
+                "push_x": 0.0, "push_y": 0.0,
+            })
+            return
         size  = random.randint(12, 30)
         x     = random.randint(10, max(100, getattr(self, "width",  300) - 10))
         y     = random.randint(10, getattr(self, "height", 500)) if init else getattr(self, "height", 500) + random.randint(10, 60)
@@ -590,10 +1186,14 @@ class BubbleBackground(ctk.CTkCanvas):
                 if abs(b["push_y"]) < 0.05: b["push_y"] = 0.0
 
             r = b["r"]
-            self.coords(b["glow_id"], b["x"]-r-2, b["y"]-r-2, b["x"]+r+2, b["y"]+r+2)
+            if b["glow_id"] is not None:
+                self.coords(b["glow_id"], b["x"]-r-2, b["y"]-r-2, b["x"]+r+2, b["y"]+r+2)
             self.coords(b["core_id"], b["x"]-r,   b["y"]-r,   b["x"]+r,   b["y"]+r)
-            if b["y"] < -r * 2:
-                self.delete(b["glow_id"])
+            snow_gone = b["glow_id"] is None and b["y"] > getattr(self, "height", 500) + r
+            bubble_gone = b["glow_id"] is not None and b["y"] < -r * 2
+            if snow_gone or bubble_gone:
+                if b["glow_id"] is not None:
+                    self.delete(b["glow_id"])
                 self.delete(b["core_id"])
                 self.bubbles.remove(b)
                 self._spawn(init=False)
@@ -605,9 +1205,10 @@ class BubbleBackground(ctk.CTkCanvas):
         if origin_y is None:
             origin_y = 40
 
+        wave_color = "#ffffff" if NEW_YEAR else COLOR_ACCENT
         ring_id  = self.create_oval(origin_x, origin_y, origin_x, origin_y,
-                                    outline=COLOR_ACCENT, width=3)
-        colors   = color_fade(COLOR_ACCENT, COLOR_BG, 24)
+                                    outline=wave_color, width=3)
+        colors   = color_fade(wave_color, COLOR_BG, 24)
         MAX_R    = 620
         SPEED    = 26
         state    = {"r": 0, "hit": set()}
@@ -658,7 +1259,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
         super().__init__(parent)
         self.title(LOCALES[lang]["upd_title"])
 
-        WIN_W, WIN_H = 380, 340
+        WIN_W, WIN_H = 380, 340 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -678,11 +1279,12 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
         download_url = update_data.get("download_url", release_url)
         expected_sha256 = update_data.get("sha256", "")
 
-        self._canvas = ctk.CTkCanvas(self, bg=COLOR_BG, highlightthickness=0, width=WIN_W, height=WIN_H)
+        self._canvas = popup_intro_canvas(self, WIN_W, WIN_H)
         self._canvas.place(x=0, y=0, relwidth=1, relheight=1)
 
         self._content = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                                      border_color=COLOR_MAIN, border_width=2)
+        decorate_popup(self._content)
 
         ctk.CTkLabel(self._content, text=LOCALES[lang]["upd_title"],
                      font=(FONT_NAME, 18, "bold"), text_color=COLOR_MAIN
@@ -699,7 +1301,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
         btn_auto = ctk.CTkButton(
             self._content, text=LOCALES[lang]["upd_auto_btn"],
             fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
             font=(FONT_NAME, 12, "bold"), height=34,
             command=lambda u=download_url, h=expected_sha256: [play_ui_sound("click"), self.destroy(), parent._launch_auto_update(u, h)]
         )
@@ -710,7 +1312,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
         btn_site = ctk.CTkButton(
             self._content, text=LOCALES[lang]["btn_upd_site"],
             fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
             font=(FONT_NAME, 12, "bold"), height=34,
             command=lambda u=download_url: [play_ui_sound("click"), webbrowser.open(u)]
         )
@@ -742,7 +1344,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
             self._anim_line()
 
     def _anim_line(self):
-        cx, cy = 190, 150
+        cx, cy = 190, 150 + popup_extra() // 2
         line   = self._canvas.create_line(cx, cy, cx, cy, fill=COLOR_MAIN, width=2)
         self._line_id = line
         def grow(w=0):
@@ -758,9 +1360,9 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
     def _fade_title(self):
         self._pulsing = True
         self._pulse_loop()
-        cx, cy = 190, 150
+        cx, cy = 190, 150 + popup_extra() // 2
         colors = color_fade(COLOR_BG, COLOR_MAIN, 28)
-        glows  = color_fade(COLOR_BG, "#004455", 28)
+        glows  = color_fade(COLOR_BG, COLOR_GLOW, 28)
         def step(i=0):
             if not self._alive(): return
             if i < len(colors):
@@ -776,7 +1378,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
         step()
 
     def _fade_subtitle(self):
-        cx, cy = 190, 150
+        cx, cy = 190, 150 + popup_extra() // 2
         colors = color_fade(COLOR_BG, "#ffffff", 25)
         def step(i=0):
             if not self._alive(): return
@@ -791,7 +1393,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
 
     def _pulse_loop(self):
         if not self._pulsing or not self._alive(): return
-        cx, cy = 190, 150
+        cx, cy = 190, 150 + popup_extra() // 2
         self._pulse_step = (self._pulse_step + 1) % len(self._pulse_colors)
         color = self._pulse_colors[self._pulse_step]
         glow  = color_fade(color, COLOR_BG, 5)[1]
@@ -808,7 +1410,7 @@ class UpdateNotificationWindow(ctk.CTkToplevel):
 
     def _fade_out_and_show_content(self):
         self._pulsing = False
-        cx, cy  = 190, 150
+        cx, cy  = 190, 150 + popup_extra() // 2
         color   = self._pulse_colors[self._pulse_step]
         c_title = color_fade(color,     COLOR_BG, 22)
         c_sub   = color_fade("#ffffff", COLOR_BG, 22)
@@ -845,7 +1447,7 @@ class EngineUpdateWindow(ctk.CTkToplevel):
         super().__init__(parent)
         self.title(LOCALES[lang]["eng_upd_title"])
 
-        WIN_W, WIN_H = 380, 320
+        WIN_W, WIN_H = 380, 320 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -864,6 +1466,7 @@ class EngineUpdateWindow(ctk.CTkToplevel):
         content = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                                border_color=COLOR_MAIN, border_width=2)
         content.pack(fill="both", expand=True, padx=12, pady=12)
+        decorate_popup(content)
 
         ctk.CTkLabel(content, text=LOCALES[lang]["eng_upd_title"],
                      font=(FONT_NAME, 17, "bold"), text_color=COLOR_MAIN
@@ -887,7 +1490,7 @@ class EngineUpdateWindow(ctk.CTkToplevel):
         btn_update = ctk.CTkButton(
             content, text=LOCALES[lang]["eng_upd_btn"],
             fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
             font=(FONT_NAME, 12, "bold"), height=34,
             command=lambda: [play_ui_sound("click"), self.destroy(), parent._launch_engine_updates(engines)]
         )
@@ -921,7 +1524,7 @@ class EngineUpdateProgressWindow(ctk.CTkToplevel):
         super().__init__(parent)
         self._lang = lang
         self.title(LOCALES[lang]["eng_upd_title"])
-        WIN_W, WIN_H = 360, 190
+        WIN_W, WIN_H = 360, 190 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -940,6 +1543,7 @@ class EngineUpdateProgressWindow(ctk.CTkToplevel):
         frame = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                              border_color=COLOR_MAIN, border_width=2)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
+        decorate_popup(frame)
 
         ctk.CTkLabel(frame, text=LOCALES[lang]["eng_upd_title"],
                      font=(FONT_NAME, 15, "bold"), text_color=COLOR_MAIN
@@ -988,7 +1592,9 @@ class NoticeWindow(ctk.CTkToplevel):
         body  = pick_localized(notice_data.get("text"),  lang)
 
         self.title(title)
-        WIN_W, WIN_H = 380, 260
+        accent = NY_RED if NEW_YEAR else COLOR_ACCENT
+        self._accent = accent
+        WIN_W, WIN_H = 380, 260 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -1004,14 +1610,15 @@ class NoticeWindow(ctk.CTkToplevel):
         if os.path.exists(ICON_PATH):
             self.after(200, lambda: self.iconbitmap(ICON_PATH))
 
-        self._canvas = ctk.CTkCanvas(self, bg=COLOR_BG, highlightthickness=0, width=WIN_W, height=WIN_H)
+        self._canvas = popup_intro_canvas(self, WIN_W, WIN_H)
         self._canvas.place(x=0, y=0, relwidth=1, relheight=1)
 
         self._content = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
-                                     border_color=COLOR_ACCENT, border_width=2)
+                                     border_color=accent, border_width=2)
+        decorate_popup(self._content)
 
         ctk.CTkLabel(self._content, text=title, font=(FONT_NAME, 17, "bold"),
-                     text_color=COLOR_ACCENT, wraplength=320, justify="center"
+                     text_color=accent, wraplength=320, justify="center"
                      ).pack(pady=(22, 8), padx=20)
 
         ctk.CTkLabel(self._content, text=body, font=(FONT_NAME, 12), justify="center",
@@ -1020,16 +1627,16 @@ class NoticeWindow(ctk.CTkToplevel):
 
         btn_ok = ctk.CTkButton(
             self._content, text=LOCALES[lang]["notice_close"],
-            fg_color="transparent", border_width=2, border_color=COLOR_ACCENT,
-            hover_color="#3a0b16", corner_radius=10, text_color=COLOR_ACCENT,
+            fg_color="transparent", border_width=2, border_color=accent,
+            hover_color="#3a0b16", corner_radius=10, text_color=accent,
             font=(FONT_NAME, 12, "bold"), height=34,
             command=self._close
         )
         btn_ok.bind("<Enter>", lambda e: btn_ok.configure(text_color="#ffffff"))
-        btn_ok.bind("<Leave>", lambda e: btn_ok.configure(text_color=COLOR_ACCENT))
+        btn_ok.bind("<Leave>", lambda e: btn_ok.configure(text_color=accent))
         btn_ok.pack(pady=(4, 20), fill="x", padx=30, side="bottom")
 
-        self._pulse_colors = ["#ff0844", "#ff2f5c", "#ff4d74", "#ff2f5c"]
+        self._pulse_colors = NY_LIGHTS if NEW_YEAR else ["#ff0844", "#ff2f5c", "#ff4d74", "#ff2f5c"]
         self._pulse_step   = 0
         self._pulsing      = False
         self.after(80, self._fade_in)
@@ -1044,8 +1651,8 @@ class NoticeWindow(ctk.CTkToplevel):
             self._anim_line()
 
     def _anim_line(self):
-        cx, cy = 190, 120
-        line = self._canvas.create_line(cx, cy, cx, cy, fill=COLOR_ACCENT, width=2)
+        cx, cy = 190, 120 + popup_extra() // 2
+        line = self._canvas.create_line(cx, cy, cx, cy, fill=self._accent, width=2)
         self._line_id = line
         def grow(w=0):
             if not self._alive(): return
@@ -1060,8 +1667,8 @@ class NoticeWindow(ctk.CTkToplevel):
     def _fade_mark(self):
         self._pulsing = True
         self._pulse_loop()
-        cx, cy = 190, 120
-        colors = color_fade(COLOR_BG, COLOR_ACCENT, 14)
+        cx, cy = 190, 120 + popup_extra() // 2
+        colors = color_fade(COLOR_BG, self._accent, 14)
         glows  = color_fade(COLOR_BG, "#550018", 14)
         def step(i=0):
             if not self._alive(): return
@@ -1079,7 +1686,7 @@ class NoticeWindow(ctk.CTkToplevel):
 
     def _pulse_loop(self):
         if not self._pulsing or not self._alive(): return
-        cx, cy = 190, 120
+        cx, cy = 190, 120 + popup_extra() // 2
         self._pulse_step = (self._pulse_step + 1) % len(self._pulse_colors)
         color = self._pulse_colors[self._pulse_step]
         glow  = color_fade(color, COLOR_BG, 5)[1]
@@ -1096,10 +1703,10 @@ class NoticeWindow(ctk.CTkToplevel):
 
     def _fade_out_and_show_content(self):
         self._pulsing = False
-        cx, cy  = 190, 120
+        cx, cy  = 190, 120 + popup_extra() // 2
         color   = self._pulse_colors[self._pulse_step]
         c_mark  = color_fade(color,      COLOR_BG, 11)
-        c_line  = color_fade(COLOR_ACCENT, COLOR_BG, 11)
+        c_line  = color_fade(self._accent, COLOR_BG, 11)
         def step(i=0):
             if not self._alive(): return
             if i < 11:
@@ -1146,7 +1753,8 @@ class CustomWarningWindow(ctk.CTkToplevel):
     def __init__(self, parent, lang, callback_yes, callback_no):
         super().__init__(parent)
         self.title(LOCALES[lang]["warn_title"])
-        self.geometry("420x240")
+        win_h = 240 + popup_extra()
+        self.geometry(f"420x{win_h}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
         self.transient(parent)
@@ -1154,7 +1762,7 @@ class CustomWarningWindow(ctk.CTkToplevel):
 
         self.update_idletasks()
         x = parent.winfo_rootx() + (parent.winfo_width()  - 420) // 2
-        y = parent.winfo_rooty() + (parent.winfo_height() - 240) // 2
+        y = parent.winfo_rooty() + (parent.winfo_height() - win_h) // 2
         self.geometry(f"+{x}+{y}")
 
         if os.path.exists(ICON_PATH):
@@ -1163,6 +1771,7 @@ class CustomWarningWindow(ctk.CTkToplevel):
         frame = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                              border_color=COLOR_MAIN, border_width=2)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
+        decorate_popup(frame)
 
         ctk.CTkLabel(frame, text=LOCALES[lang]["warn_msg_bold"],
                      font=(FONT_NAME, 14, "bold"), text_color=COLOR_MAIN
@@ -1175,7 +1784,7 @@ class CustomWarningWindow(ctk.CTkToplevel):
         btn_yes = ctk.CTkButton(
             frame, text=LOCALES[lang]["btn_yes"],
             fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
             font=(FONT_NAME, 11, "bold"), height=32,
             command=callback_yes
         )
@@ -1198,7 +1807,7 @@ class ZprtxLauncherWindow(ctk.CTkToplevel):
     def __init__(self, parent, lang, callback_zprtx, callback_zapret, callback_cancel=None):
         super().__init__(parent)
         self.title(LOCALES[lang]["launcher_title"])
-        WIN_W, WIN_H = 360, 148
+        WIN_W, WIN_H = 360, 148 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -1213,18 +1822,22 @@ class ZprtxLauncherWindow(ctk.CTkToplevel):
         if os.path.exists(ICON_PATH):
             self.after(200, lambda: self.iconbitmap(ICON_PATH))
 
+        accent = NY_GREEN if NEW_YEAR else COLOR_ACCENT
+        if NEW_YEAR:
+            self._SHIMMER_COLORS = NY_LIGHTS
         self._resolved   = False
         self._shimmering = True
         self.protocol("WM_DELETE_WINDOW", lambda: self._on_close(callback_cancel))
 
         frame = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
-                             border_color=COLOR_ACCENT, border_width=2)
+                             border_color=accent, border_width=2)
         frame.pack(fill="both", expand=True, padx=10, pady=10)
+        decorate_popup(frame)
         self._frame_border_step = 0
         self._frame = frame
 
         ctk.CTkLabel(frame, text=LOCALES[lang]["launcher_question"],
-                     font=(FONT_NAME, 13, "bold"), text_color=COLOR_ACCENT
+                     font=(FONT_NAME, 13, "bold"), text_color=accent
                      ).pack(pady=(14, 10))
 
         row = ctk.CTkFrame(frame, fg_color="transparent")
@@ -1245,13 +1858,13 @@ class ZprtxLauncherWindow(ctk.CTkToplevel):
 
             btn = ctk.CTkButton(
                 wrap, text=main_text, width=108,
-                fg_color="transparent", border_width=2, border_color=COLOR_ACCENT,
-                hover_color="#3a0b16", corner_radius=10, text_color=COLOR_ACCENT,
+                fg_color="transparent", border_width=2, border_color=accent,
+                hover_color=COLOR_ACCENT_HOVER if NEW_YEAR else "#3a0b16", corner_radius=10, text_color=accent,
                 font=(FONT_NAME, 13, "bold"), height=34,
                 command=_run
             )
             btn.bind("<Enter>", lambda e: btn.configure(text_color="#ffffff"))
-            btn.bind("<Leave>", lambda e: btn.configure(text_color=COLOR_ACCENT))
+            btn.bind("<Leave>", lambda e: btn.configure(text_color=accent))
             btn.pack()
             self._choice_borders.append((btn, phase))
 
@@ -1287,7 +1900,7 @@ class AutoUpdateWindow(ctk.CTkToplevel):
     def __init__(self, parent, lang):
         super().__init__(parent)
         self.title(LOCALES[lang]["upd_auto_win_title"])
-        WIN_W, WIN_H = 360, 190
+        WIN_W, WIN_H = 360, 190 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -1306,6 +1919,7 @@ class AutoUpdateWindow(ctk.CTkToplevel):
         frame = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                              border_color=COLOR_MAIN, border_width=2)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
+        decorate_popup(frame)
 
         ctk.CTkLabel(frame, text=LOCALES[lang]["upd_auto_win_title"],
                      font=(FONT_NAME, 15, "bold"), text_color=COLOR_MAIN
@@ -1340,10 +1954,13 @@ class AutoUpdateWindow(ctk.CTkToplevel):
             pass
 
 class SimpleInfoWindow(ctk.CTkToplevel):
-    def __init__(self, parent, lang, title, message, accent=COLOR_MAIN):
+    def __init__(self, parent, lang, title, message, accent=None):
         super().__init__(parent)
+        accent = accent or COLOR_MAIN
+        if NEW_YEAR and accent == COLOR_ACCENT:
+            accent = NY_RED
         self.title(title)
-        WIN_W, WIN_H = 380, 210
+        WIN_W, WIN_H = 380, 210 + popup_extra()
         self.geometry(f"{WIN_W}x{WIN_H}")
         self.configure(fg_color=COLOR_BG)
         self.resizable(False, False)
@@ -1361,6 +1978,7 @@ class SimpleInfoWindow(ctk.CTkToplevel):
         frame = ctk.CTkFrame(self, fg_color=COLOR_FRAME, corner_radius=16,
                              border_color=accent, border_width=2)
         frame.pack(fill="both", expand=True, padx=12, pady=12)
+        decorate_popup(frame)
 
         ctk.CTkLabel(frame, text=title, font=(FONT_NAME, 14, "bold"),
                      text_color=accent, wraplength=320, justify="center"
@@ -1372,7 +1990,7 @@ class SimpleInfoWindow(ctk.CTkToplevel):
         btn_ok = ctk.CTkButton(
             frame, text=LOCALES[lang]["notice_close"],
             fg_color="transparent", border_width=2, border_color=accent,
-            hover_color="#0b2e35", corner_radius=10, text_color=accent,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=accent,
             font=(FONT_NAME, 11, "bold"), height=32,
             command=self.destroy
         )
@@ -1423,12 +2041,24 @@ class ProximityApp(ctk.CTk):
         self._panic_running = False
 
         _state = load_local_state()
+        if _state.get("lang") in LOCALES:
+            self.current_lang = _state["lang"]
+        self.ny_header = None
         self.settings = {
+            "newyear_theme":   _state.get("newyear_theme", True),
             "autostart":       _state.get("autostart", True),
             "start_minimized": _state.get("start_minimized", False),
             "confirm_close":   _state.get("confirm_close", True),
             "auto_launch":     _state.get("auto_launch", []),
+            "auto_zprtx_choice": _state.get("auto_zprtx_choice", ""),   # "", "zprtx" или "zapret"
         }
+        self.var_choice = {
+            tool: ctk.StringVar(value="on" if self.settings["auto_zprtx_choice"] == tool else "off")
+            for tool in ("zprtx", "zapret")
+        }
+        self._choice_switches = []
+        apply_theme(self.settings["newyear_theme"])
+        self.var_newyear        = ctk.StringVar(value="on" if self.settings["newyear_theme"]   else "off")
         self.var_autostart      = ctk.StringVar(value="on" if self.settings["autostart"]       else "off")
         self.var_start_min      = ctk.StringVar(value="on" if self.settings["start_minimized"] else "off")
         self.var_confirm_close  = ctk.StringVar(value="on" if self.settings["confirm_close"]   else "off")
@@ -1759,7 +2389,11 @@ class ProximityApp(ctk.CTk):
         if os.path.exists(ICON_PATH):
             splash.after(200, lambda: splash.iconbitmap(ICON_PATH))
 
-        canvas = ctk.CTkCanvas(splash, bg=COLOR_BG, highlightthickness=0)
+        if NEW_YEAR:
+            canvas = FestiveCanvas(splash, height=H, width=W, bg=COLOR_BG, snow=55, garland=True,
+                                   trees=((0.08, 80), (0.18, 52), (0.82, 52), (0.92, 80)))
+        else:
+            canvas = ctk.CTkCanvas(splash, bg=COLOR_BG, highlightthickness=0)
         canvas.pack(fill="both", expand=True)
         self.splash_canvas = canvas
 
@@ -1809,7 +2443,7 @@ class ProximityApp(ctk.CTk):
 
         def fade_in_prox():
             colors = color_fade(COLOR_BG, COLOR_MAIN, 30)
-            glows  = color_fade(COLOR_BG, "#004455", 30)
+            glows  = color_fade(COLOR_BG, COLOR_GLOW, 30)
             def step(i=0):
                 try:
                     if not splash.winfo_exists(): return
@@ -1946,16 +2580,22 @@ class ProximityApp(ctk.CTk):
         for w in self.main_container.winfo_children():
             w.destroy()
 
-        self.header = ctk.CTkLabel(self.main_container,
-                                   text=LOCALES[self.current_lang]["header"],
-                                   font=(FONT_NAME, 34, "bold"), text_color=COLOR_MAIN)
-        self.header.pack(pady=(40, 15))
+        if NEW_YEAR:
+            self.header = None
+            self.ny_header = NewYearHeader(self.main_container, self.current_lang)
+            self.ny_header.pack(padx=14, pady=(5, 0))
+        else:
+            self.ny_header = None
+            self.header = ctk.CTkLabel(self.main_container,
+                                       text=LOCALES[self.current_lang]["header"],
+                                       font=(FONT_NAME, 34, "bold"), text_color=COLOR_MAIN)
+            self.header.pack(pady=(40, 15))
 
-        self.subheader = ctk.CTkLabel(self.main_container, text="A G G R E G A T O R",
-                                      font=(FONT_NAME, 11, "bold"), text_color="#555566")
-        self.subheader.pack(pady=(0, 4))
+            self.subheader = ctk.CTkLabel(self.main_container, text="A G G R E G A T O R",
+                                          font=(FONT_NAME, 11, "bold"), text_color="#555566")
+            self.subheader.pack(pady=(0, 4))
 
-        self._animate_header()
+            self._animate_header()
 
         scroll_frame = ctk.CTkFrame(self.main_container, fg_color="transparent")
         scroll_frame.pack(pady=10, padx=20, fill="both")
@@ -1968,19 +2608,25 @@ class ProximityApp(ctk.CTk):
 
         self._sync_open_buttons()
 
-        self.btn_installer = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_installer"], self.open_installer_window, is_accent=True, sound=None)
-        self.btn_inst      = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_pdf"],       self.open_instructions)
-        self.btn_about     = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_about"],     self.open_about)
+        self.btn_installer = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_installer"], self.open_installer_window, is_accent=True, sound=None,
+                                                 color=NY_GREEN if NEW_YEAR else None)
+        self.btn_inst      = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_pdf"],       self.open_instructions,
+                                                 color=NY_RED if NEW_YEAR else None)
+        self.btn_about     = self._create_button(self.main_container, LOCALES[self.current_lang]["btn_about"],     self.open_about,
+                                                 color=NY_GOLD if NEW_YEAR else None)
 
-        ctk.CTkLabel(self.main_container, text="by shprot",
-                     font=(FONT_NAME, 11, "italic"), text_color="#444455"
-                     ).pack(side="bottom", pady=12)
+        if NEW_YEAR:
+            NewYearFooter(self.main_container).pack(side="bottom", padx=16, pady=(0, 6))
+        else:
+            ctk.CTkLabel(self.main_container, text="by shprot",
+                         font=(FONT_NAME, 11, "italic"), text_color="#444455"
+                         ).pack(side="bottom", pady=12)
 
         self.btn_lang = ctk.CTkButton(
             self.main_container, text=LOCALES[self.current_lang]["lang_btn"],
             width=34, height=24, fg_color="#12121e", border_color=COLOR_BORDER,
             border_width=1, hover_color=COLOR_SECONDARY, corner_radius=8,
-            text_color=COLOR_MAIN, font=(FONT_NAME, 10, "bold"),
+            text_color=accent_for("lang"), font=(FONT_NAME, 10, "bold"),
             command=self.toggle_language
         )
         self.btn_lang.place(relx=0.96, rely=0.03, anchor="ne")
@@ -2007,8 +2653,8 @@ class ProximityApp(ctk.CTk):
             if btn is None:
                 continue
             if var.get() == "on":
-                btn.configure(state="normal", fg_color=COLOR_MAIN,
-                              border_color=COLOR_MAIN, text_color="#000000")
+                btn.configure(state="normal", fg_color=accent_for(key),
+                              border_color=accent_for(key), text_color="#000000")
             else:
                 btn.configure(state="disabled", fg_color="transparent",
                               border_color="#222230", text_color="#555566")
@@ -2050,17 +2696,17 @@ class ProximityApp(ctk.CTk):
                               outline=color, width=1.6)
             canvas.create_line(cx, cy - r - 1.5, cx, cy + 1, fill=color, width=1.6)
 
-        draw(COLOR_MAIN)
+        draw(accent_for("panic"))
 
         def on_enter(_e=None):
-            frame.configure(border_color=COLOR_MAIN, fg_color=COLOR_SECONDARY)
+            frame.configure(border_color=accent_for("panic"), fg_color=COLOR_SECONDARY)
             canvas.configure(bg=COLOR_SECONDARY)
             draw("#ffffff")
 
         def on_leave(_e=None):
             frame.configure(border_color=COLOR_BORDER, fg_color=IDLE_BG)
             canvas.configure(bg=IDLE_BG)
-            draw(COLOR_MAIN)
+            draw(accent_for("panic"))
 
         def on_click(_e=None):
             play_ui_sound("click")
@@ -2070,6 +2716,13 @@ class ProximityApp(ctk.CTk):
                 self.bg_canvas.trigger_shockwave(ox, oy)
             except Exception:
                 self.bg_canvas.trigger_shockwave()
+            if self.ny_header is not None:
+                try:
+                    hx = frame.winfo_rootx() - self.ny_header.winfo_rootx() + frame.winfo_width()  // 2
+                    hy = frame.winfo_rooty() - self.ny_header.winfo_rooty() + frame.winfo_height() // 2
+                    self.ny_header.burst(hx, max(0, hy))
+                except Exception:
+                    pass
             self._panic_kill_all()
 
         for widget in (frame, canvas):
@@ -2113,17 +2766,17 @@ class ProximityApp(ctk.CTk):
             canvas.create_oval(cx - r_inner, cy - r_inner, cx + r_inner, cy + r_inner,
                                outline=color, width=1.4)
 
-        draw(COLOR_MAIN)
+        draw(accent_for("settings"))
 
         def on_enter(_e=None):
-            frame.configure(border_color=COLOR_MAIN, fg_color=COLOR_SECONDARY)
+            frame.configure(border_color=accent_for("settings"), fg_color=COLOR_SECONDARY)
             canvas.configure(bg=COLOR_SECONDARY)
             draw("#ffffff")
 
         def on_leave(_e=None):
             frame.configure(border_color=COLOR_BORDER, fg_color=IDLE_BG)
             canvas.configure(bg=IDLE_BG)
-            draw(COLOR_MAIN)
+            draw(accent_for("settings"))
 
         def on_click(_e=None):
             play_ui_sound("click")
@@ -2169,21 +2822,21 @@ class ProximityApp(ctk.CTk):
             canvas.create_line(bx0 + w * 0.10, ly2, bx1 - w * 0.28, ly2,
                                fill=color, width=1.2)
 
-        draw(COLOR_MAIN)
+        draw(accent_for("patchnotes"))
 
         badge = ctk.CTkLabel(frame, text="1", width=14, height=14,
                              fg_color=COLOR_ACCENT, text_color="#ffffff",
                              font=(FONT_NAME, 8, "bold"), corner_radius=7)
 
         def on_enter(_e=None):
-            frame.configure(border_color=COLOR_MAIN, fg_color=COLOR_SECONDARY)
+            frame.configure(border_color=accent_for("patchnotes"), fg_color=COLOR_SECONDARY)
             canvas.configure(bg=COLOR_SECONDARY)
             draw("#ffffff")
 
         def on_leave(_e=None):
             frame.configure(border_color=COLOR_BORDER, fg_color=IDLE_BG)
             canvas.configure(bg=IDLE_BG)
-            draw(COLOR_MAIN)
+            draw(accent_for("patchnotes"))
 
         def on_click(_e=None):
             play_ui_sound("click")
@@ -2221,6 +2874,10 @@ class ProximityApp(ctk.CTk):
         ctk.CTkLabel(hdr, text=LOCALES[lang]["settings_title"],
                      font=(FONT_NAME, 13, "bold"), text_color="#e8e8e8", anchor="w"
                      ).place(x=16, rely=0.5, anchor="w")
+        if NEW_YEAR:
+            ctk.CTkLabel(hdr, text=new_year_greeting(lang),
+                         font=(FONT_NAME, 14, "bold"), text_color=NY_GOLD
+                         ).place(relx=0.5, rely=0.5, anchor="center")
         ctk.CTkLabel(hdr, text="PROXIMITY",
                      font=(FONT_NAME, 10), text_color="#444455", anchor="e"
                      ).place(relx=1.0, x=-16, rely=0.5, anchor="e")
@@ -2252,6 +2909,10 @@ class ProximityApp(ctk.CTk):
 
         self.main_container.after(30, shimmer_tick)
 
+        if NEW_YEAR:
+            FestiveCanvas(self.main_container, height=34, snow=40, garland=True
+                          ).pack(fill="x", padx=14, pady=(2, 0))
+
         body = ctk.CTkScrollableFrame(self.main_container, fg_color="transparent",
                                       corner_radius=0, scrollbar_button_color="#2a2a35",
                                       scrollbar_button_hover_color=COLOR_MAIN)
@@ -2260,13 +2921,13 @@ class ProximityApp(ctk.CTk):
 
         ROW_TEXT_WRAP = 640
 
-        def make_section_label(parent, text, subtitle=None):
+        def make_section_label(parent, text, subtitle=None, color=None):
             wrap = ctk.CTkFrame(parent, fg_color="transparent")
             wrap.pack(fill="x", pady=(16, 8))
             row = ctk.CTkFrame(wrap, fg_color="transparent")
             row.pack(fill="x")
             ctk.CTkLabel(row, text=text, font=(FONT_NAME, 12, "bold"),
-                        text_color=COLOR_MAIN, anchor="w").pack(side="left")
+                        text_color=color or COLOR_MAIN, anchor="w").pack(side="left")
             line = ctk.CTkFrame(row, fg_color="#242432", height=1)
             line.pack(side="left", fill="x", expand=True, padx=(8, 0))
             if subtitle:
@@ -2274,7 +2935,7 @@ class ProximityApp(ctk.CTk):
                             text_color="#777788", anchor="w", justify="left",
                             wraplength=700).pack(fill="x", pady=(4, 0))
 
-        def make_toggle_row(parent, label_text, var, command, hint=None, first=False):
+        def make_toggle_row(parent, label_text, var, command, hint=None, first=False, color=None):
             row = ctk.CTkFrame(parent, fg_color="#15151c", corner_radius=0,
                                border_width=1, border_color="#242432")
             row.pack(fill="x")
@@ -2299,23 +2960,58 @@ class ProximityApp(ctk.CTk):
             sw = ctk.CTkSwitch(
                 row, text="", variable=var, onvalue="on", offvalue="off", width=40,
                 command=lambda: [play_ui_sound("switch"), command(var)],
-                progress_color=COLOR_MAIN, button_color="#ffffff",
-                button_hover_color=COLOR_MAIN,
+                progress_color=color or COLOR_MAIN, button_color="#ffffff",
+                button_hover_color=color or COLOR_MAIN,
             )
             sw.grid(row=0, column=1, sticky="e", padx=14)
             return sw
 
-        def make_group(parent, rows):
+        def make_choice_rows(parent):
+            """Два подползунка под автозапуском ZPRTX; включённым может быть только один."""
+            self._choice_switches = []
+            for tool in ("zprtx", "zapret"):
+                ctk.CTkFrame(parent, fg_color="#242432", height=1).pack(fill="x")
+                row = ctk.CTkFrame(parent, fg_color="#101016", corner_radius=0,
+                                   border_width=1, border_color="#242432")
+                row.pack(fill="x")
+                row.grid_columnconfigure(0, weight=1)
+                label = ctk.CTkLabel(
+                    row, font=(FONT_NAME, 12), anchor="w",
+                    text=f"└  {tool.upper()}   ·   {LOCALES[lang][f'launcher_{tool}_sub']}")
+                label.grid(row=0, column=0, sticky="w", padx=(34, 8), pady=6)
+                color = NY_GREEN if NEW_YEAR else COLOR_MAIN
+                sw = ctk.CTkSwitch(
+                    row, text="", variable=self.var_choice[tool], onvalue="on", offvalue="off",
+                    width=40, progress_color=color, button_color="#ffffff",
+                    button_hover_color=color,
+                    command=lambda t=tool: [play_ui_sound("switch"), self.toggle_zprtx_choice(t)],
+                )
+                sw.grid(row=0, column=1, sticky="e", padx=14)
+                self._choice_switches.append((sw, label))
+            self._sync_choice_rows()
+
+        def make_group(parent, rows, extra_after=None):
             card = ctk.CTkFrame(parent, fg_color="transparent")
             card.pack(fill="x")
             for i, (label, var, command, hint) in enumerate(rows):
-                make_toggle_row(card, label, var, command, hint=hint, first=(i == 0))
+                make_toggle_row(card, label, var, command, hint=hint, first=(i == 0),
+                                color=NY_LIGHTS[i % len(NY_LIGHTS)] if NEW_YEAR else None)
+                if extra_after and i in extra_after:
+                    extra_after[i](card)
                 if i < len(rows) - 1:
                     sep_line = ctk.CTkFrame(card, fg_color="#242432", height=1)
                     sep_line.pack(fill="x")
 
 
-        make_section_label(body, LOCALES[lang]["settings_section_app"])
+        make_section_label(body, LOCALES[lang]["settings_section_theme"],
+                           color=NY_RED if NEW_YEAR else None)
+        make_group(body, [
+            (LOCALES[lang]["settings_newyear"], self.var_newyear, self.toggle_newyear_theme,
+             LOCALES[lang]["settings_newyear_hint"]),
+        ])
+
+        make_section_label(body, LOCALES[lang]["settings_section_app"],
+                           color=NY_GREEN if NEW_YEAR else None)
         make_group(body, [
             (LOCALES[lang]["settings_autostart"],       self.var_autostart,     self.toggle_autostart,       None),
             (LOCALES[lang]["settings_start_minimized"], self.var_start_min,     self.toggle_start_minimized, None),
@@ -2330,7 +3026,7 @@ class ProximityApp(ctk.CTk):
             (LOCALES[lang]["settings_auto_tg"],    self.var_auto_tg,    lambda v: self.toggle_auto_launch("tg",    v), None),
             (LOCALES[lang]["settings_auto_zprtx"], self.var_auto_zprtx, lambda v: self.toggle_auto_launch("zprtx", v), LOCALES[lang]["settings_auto_zprtx_hint"]),
             (LOCALES[lang]["settings_auto_warp"],  self.var_auto_warp,  lambda v: self.toggle_auto_launch("warp",  v), None),
-        ])
+        ], extra_after={2: make_choice_rows})
 
         ctk.CTkFrame(body, fg_color="transparent", height=10).pack()
 
@@ -2341,6 +3037,9 @@ class ProximityApp(ctk.CTk):
         ctk.CTkLabel(footer, text=f"Proximity v{CURRENT_VERSION}",
                      font=(FONT_NAME, 11), text_color="#666677", anchor="w"
                      ).place(x=16, rely=0.5, anchor="w")
+
+        if NEW_YEAR:
+            tree_strip(footer, "#161618").place(relx=0.5, rely=0.5, anchor="center")
 
         btn_close = ctk.CTkButton(
             footer, text=LOCALES[lang]["settings_close"],
@@ -2359,16 +3058,22 @@ class ProximityApp(ctk.CTk):
         mark_all_patchnotes_read()
         self._refresh_patchnotes_badge()
 
+        if NEW_YEAR:
+            FestiveCanvas(self.main_container, height=26, snow=30, garland=True
+                          ).pack(fill="x", padx=16, pady=(5, 0))
+
         top = ctk.CTkFrame(self.main_container, fg_color="transparent")
-        top.pack(fill="x", padx=20, pady=(18, 10))
+        top.pack(fill="x", padx=20, pady=(2, 8) if NEW_YEAR else (18, 10))
         ctk.CTkLabel(top, text=LOCALES[lang]["patchnotes_title"],
                      font=(FONT_NAME, 20, "bold"), text_color=COLOR_MAIN, anchor="w"
                      ).pack(side="left")
         ctk.CTkLabel(top, text="PROXIMITY",
                      font=(FONT_NAME, 10), text_color="#444455", anchor="e"
                      ).pack(side="right")
+        if NEW_YEAR:
+            tree_strip(top, COLOR_FRAME, height=28).place(relx=0.5, rely=0.5, anchor="center")
 
-        body = ctk.CTkScrollableFrame(self.main_container, fg_color="transparent",
+        body = NotesScrollFrame(self.main_container, fg_color="transparent",
                                       corner_radius=0, scrollbar_button_color="#2a2a35",
                                       scrollbar_button_hover_color=COLOR_MAIN)
         body.pack(fill="both", expand=True, padx=20, pady=(0, 12))
@@ -2383,8 +3088,22 @@ class ProximityApp(ctk.CTk):
                         font=(FONT_NAME, 12), text_color="#666677",
                         justify="center").pack()
         else:
+            # While bubbles are still settling to their real height (first ~1.5 s),
+            # keep the feed pinned to the newest message; after that the user is in control.
+            autoscroll = {"on": True}
+
+            def stick_to_bottom():
+                if not autoscroll["on"]:
+                    return
+                try:
+                    body.update_idletasks()
+                    body._parent_canvas.yview_moveto(1.0)
+                except Exception:
+                    pass
+
+            body.after(1500, lambda: autoscroll.update(on=False))
             for entry in messages:
-                self._render_patchnote_bubble(body, entry, lang)
+                self._render_patchnote_bubble(body, entry, lang, on_fit=stick_to_bottom)
 
         footer = ctk.CTkFrame(self.main_container, fg_color="transparent", height=70)
         footer.pack(fill="x", side="bottom", padx=20, pady=(0, 16))
@@ -2406,7 +3125,7 @@ class ProximityApp(ctk.CTk):
             action_row, text=LOCALES[lang]["patchnotes_donate"],
             height=30, corner_radius=8,
             fg_color="#12121e", border_width=1, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", text_color=COLOR_MAIN, font=(FONT_NAME, 11, "bold"),
+            hover_color=COLOR_ACCENT_HOVER, text_color=COLOR_MAIN, font=(FONT_NAME, 11, "bold"),
             command=lambda: [play_ui_sound("click"), webbrowser.open(DONATE_URL)]
         )
         btn_donate.pack(side="left", fill="x", expand=True, padx=(6, 0))
@@ -2423,7 +3142,7 @@ class ProximityApp(ctk.CTk):
         body.update_idletasks()
         body._parent_canvas.yview_moveto(1.0)
 
-    def _render_patchnote_bubble(self, parent, entry, lang):
+    def _render_patchnote_bubble(self, parent, entry, lang, on_fit=None):
         mtype = entry.get("type", "info")
         accent = PATCHNOTE_TYPE_COLORS.get(mtype, PATCHNOTE_TYPE_COLORS["info"])
         icon = PATCHNOTE_TYPE_ICONS.get(mtype, PATCHNOTE_TYPE_ICONS["info"])
@@ -2466,9 +3185,7 @@ class ProximityApp(ctk.CTk):
                         text_color="#5a5a6a", anchor="e").pack(side="left", padx=(10, 0))
 
         if text:
-            ctk.CTkLabel(content, text=text, font=("Segoe UI Emoji", 11),
-                        text_color="#aaaabb", anchor="w", justify="left",
-                        wraplength=460).pack(fill="x", pady=(4, 0))
+            attach_selectable_note_text(content, text, lang, on_fit=on_fit)
 
     def _close_patchnotes_screen(self):
         play_ui_sound("click")
@@ -2480,6 +3197,18 @@ class ProximityApp(ctk.CTk):
         state = load_local_state()
         state[key] = value
         save_local_state(state)
+
+    def toggle_newyear_theme(self, var):
+        on = var.get() == "on"
+        self._save_setting("newyear_theme", on)
+        apply_theme(on)
+
+        def refresh():
+            self.main_container.configure(border_color=COLOR_BORDER)
+            self.bg_canvas.reset()
+            self.show_settings_screen()
+
+        self.after(150, refresh)    # даём переключателю доиграть, потом перерисовываем
 
     def toggle_autostart(self, var):
         on = var.get() == "on"
@@ -2503,6 +3232,26 @@ class ProximityApp(ctk.CTk):
             current.discard(key)
         ordered = [k for k in ("happ", "tg", "zprtx", "warp") if k in current]
         self._save_setting("auto_launch", ordered)
+        if key == "zprtx":
+            self._sync_choice_rows()
+
+    def toggle_zprtx_choice(self, tool):
+        if self.var_choice[tool].get() == "on":
+            other = "zapret" if tool == "zprtx" else "zprtx"
+            self.var_choice[other].set("off")
+            self._save_setting("auto_zprtx_choice", tool)
+        else:
+            self._save_setting("auto_zprtx_choice", "")
+
+    def _sync_choice_rows(self):
+        """Подползунки активны только при включённом автозапуске ZPRTX."""
+        enabled = self.var_auto_zprtx.get() == "on"
+        for sw, label in self._choice_switches:
+            try:
+                sw.configure(state="normal" if enabled else "disabled")
+                label.configure(text_color="#c8c8d4" if enabled else "#55555f")
+            except Exception:
+                pass
 
     def _run_auto_launch_services(self):
         to_launch = [k for k in ("happ", "tg", "zprtx", "warp")
@@ -2530,7 +3279,11 @@ class ProximityApp(ctk.CTk):
                         switch.select()
                     except Exception:
                         pass
-                toggle_fn(var)
+                choice = self.settings.get("auto_zprtx_choice")
+                if key == "zprtx" and choice in ("zprtx", "zapret"):
+                    self.toggle_zprtx(var, preset=choice)
+                else:
+                    toggle_fn(var)
             self.after(600, lambda: launch_one(i + 1))
 
         self.after(700, launch_one)
@@ -2597,13 +3350,13 @@ class ProximityApp(ctk.CTk):
 
     def _create_switch(self, parent, text, command, var, info_key, id_key):
         row = ctk.CTkFrame(parent, fg_color="transparent")
-        row.pack(pady=12, fill="x")
+        row.pack(pady=10 if NEW_YEAR else 12, fill="x")
 
         sw = ctk.CTkSwitch(
             row, text=text, variable=var, onvalue="on", offvalue="off",
             command=lambda: [play_ui_sound("switch"), command(var)],
-            progress_color=COLOR_MAIN, font=(FONT_NAME, 14, "bold"),
-            text_color="#ffffff", button_color="#ffffff", button_hover_color=COLOR_MAIN,
+            progress_color=accent_for(id_key), font=(FONT_NAME, 14, "bold"),
+            text_color="#ffffff", button_color="#ffffff", button_hover_color=accent_for(id_key),
         )
         sw.pack(side="left")
         self.switch_widgets[id_key] = sw
@@ -2611,18 +3364,18 @@ class ProximityApp(ctk.CTk):
         btn_info = ctk.CTkButton(
             row, text="?", width=28, height=28, corner_radius=14,
             fg_color="#12121e", border_color=COLOR_BORDER, border_width=1,
-            hover_color=COLOR_MAIN, text_color="#888899", font=(FONT_NAME, 12, "bold"),
+            hover_color=accent_for(id_key), text_color="#888899", font=(FONT_NAME, 12, "bold"),
             command=lambda k=info_key: self.show_info_screen(k)
         )
         btn_info.pack(side="right", padx=(5, 0))
-        btn_info.bind("<Enter>", lambda e: btn_info.configure(fg_color=COLOR_MAIN, text_color="#000000"))
+        btn_info.bind("<Enter>", lambda e: btn_info.configure(fg_color=accent_for(id_key), text_color="#000000"))
         btn_info.bind("<Leave>", lambda e: btn_info.configure(fg_color="#12121e",  text_color="#888899"))
 
         btn_open = ctk.CTkButton(
             row, text="↗", width=28, height=28, corner_radius=14,
             state="disabled", fg_color="transparent", border_width=1,
             border_color="#222230", text_color="#555566",
-            hover_color=COLOR_MAIN, font=(FONT_NAME, 14, "bold"),
+            hover_color=accent_for(id_key), font=(FONT_NAME, 14, "bold"),
             command=lambda k=id_key: self._open_app_window(k)
         )
         btn_open.pack(side="right")
@@ -2630,7 +3383,9 @@ class ProximityApp(ctk.CTk):
 
         return sw
 
-    def _create_button(self, master, text, command, is_accent=False, sound="click"):
+    def _create_button(self, master, text, command, is_accent=False, sound="click", color=None):
+        main_color = color or COLOR_MAIN
+        idle_border = color or COLOR_BORDER
         def _cmd():
             if sound:
                 play_ui_sound(sound)
@@ -2639,21 +3394,21 @@ class ProximityApp(ctk.CTk):
         if is_accent:
             btn = ctk.CTkButton(
                 master, text=text, command=_cmd,
-                fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-                hover_color="#0b2e35", corner_radius=14, text_color=COLOR_MAIN,
+                fg_color="transparent", border_width=2, border_color=main_color,
+                hover_color=COLOR_ACCENT_HOVER, corner_radius=14, text_color=main_color,
                 font=(FONT_NAME, 13, "bold"), height=46,
             )
             btn.bind("<Enter>", lambda e: btn.configure(text_color="#ffffff"))
-            btn.bind("<Leave>", lambda e: btn.configure(text_color=COLOR_MAIN))
+            btn.bind("<Leave>", lambda e: btn.configure(text_color=main_color))
         else:
             btn = ctk.CTkButton(
                 master, text=text, command=_cmd,
-                fg_color="#12121e", border_width=1, border_color=COLOR_BORDER,
+                fg_color="#12121e", border_width=1, border_color=idle_border,
                 hover_color=COLOR_SECONDARY, corner_radius=14, text_color="#ffffff",
                 font=(FONT_NAME, 13, "bold"), height=46,
             )
-            btn.bind("<Enter>", lambda e: btn.configure(border_color=COLOR_MAIN))
-            btn.bind("<Leave>", lambda e: btn.configure(border_color=COLOR_BORDER))
+            btn.bind("<Enter>", lambda e: btn.configure(border_color=main_color))
+            btn.bind("<Leave>", lambda e: btn.configure(border_color=idle_border))
 
         btn.pack(pady=8, fill="x", padx=30)
         return btn
@@ -2815,6 +3570,9 @@ class ProximityApp(ctk.CTk):
 
     def toggle_language(self):
         self.current_lang = "RU" if self.current_lang == "EN" else "EN"
+        self._save_setting("lang", self.current_lang)
+        if self.ny_header is not None and self.ny_header.winfo_exists():
+            self.ny_header.set_lang(self.current_lang)
         l = LOCALES[self.current_lang]
         safe = lambda fn: (lambda: None)() if True else None
 
@@ -2952,7 +3710,7 @@ class ProximityApp(ctk.CTk):
             btn_install = ctk.CTkButton(
                 right, text=LOCALES[lang]["installer_install_btn"],
                 fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-                hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+                hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
                 font=(FONT_NAME, 13, "bold"), height=42,
                 command=lambda: [play_ui_sound("click"), install_cb()]
             )
@@ -3065,7 +3823,7 @@ class ProximityApp(ctk.CTk):
         btn_back  = ctk.CTkButton(
             footer, text=back_text,
             fg_color="transparent", border_width=2, border_color=COLOR_MAIN,
-            hover_color="#0b2e35", corner_radius=10, text_color=COLOR_MAIN,
+            hover_color=COLOR_ACCENT_HOVER, corner_radius=10, text_color=COLOR_MAIN,
             font=(FONT_NAME, 12, "bold"), height=38,
             command=self.show_main_screen
         )
@@ -3107,8 +3865,8 @@ class ProximityApp(ctk.CTk):
 
     def toggle_happ(self, var):
         if var.get() == "on":
-            self.open_buttons["happ"].configure(state="normal", fg_color=COLOR_MAIN,
-                                                border_color=COLOR_MAIN, text_color="#000000")
+            self.open_buttons["happ"].configure(state="normal", fg_color=accent_for("happ"),
+                                                border_color=accent_for("happ"), text_color="#000000")
             if not self._launch_happ():
                 var.set("off")
                 self.switch_widgets["happ"].deselect()
@@ -3122,8 +3880,8 @@ class ProximityApp(ctk.CTk):
     def toggle_tg(self, var):
         t_path = os.path.join(engine_dir("TG"), "TgWsProxy_windows.exe")
         if var.get() == "on":
-            self.open_buttons["tg"].configure(state="normal", fg_color=COLOR_MAIN,
-                                              border_color=COLOR_MAIN, text_color="#000000")
+            self.open_buttons["tg"].configure(state="normal", fg_color=accent_for("tg"),
+                                              border_color=accent_for("tg"), text_color="#000000")
             if os.path.exists(t_path):
                 subprocess.Popen(t_path, creationflags=CREATE_NO_WINDOW)
             else:
@@ -3222,16 +3980,21 @@ class ProximityApp(ctk.CTk):
 
         ZprtxLauncherWindow(self, self.current_lang, choose_zprtx, choose_zapret, on_cancel)
 
-    def toggle_zprtx(self, var):
+    def toggle_zprtx(self, var, preset=None):
         if var.get() == "on":
-            self.open_buttons["zprtx"].configure(state="normal", fg_color=COLOR_MAIN,
-                                                 border_color=COLOR_MAIN, text_color="#000000")
+            self.open_buttons["zprtx"].configure(state="normal", fg_color=accent_for("zprtx"),
+                                                 border_color=accent_for("zprtx"), text_color="#000000")
 
             def on_result(ok):
                 if not ok:
                     self._zprtx_revert_off()
 
-            self._open_zprtx_launcher(on_result=on_result, on_cancel=self._zprtx_revert_off)
+            if preset == "zprtx":              # выбрано в настройках — окно не нужно
+                on_result(self._start_zprtx())
+            elif preset == "zapret":
+                on_result(self._start_zapret())
+            else:
+                self._open_zprtx_launcher(on_result=on_result, on_cancel=self._zprtx_revert_off)
         else:
             self.open_buttons["zprtx"].configure(state="disabled", fg_color="transparent",
                                                  border_color="#222230", text_color="#555566")
@@ -3251,8 +4014,8 @@ class ProximityApp(ctk.CTk):
                 self.switch_widgets["zprtx"].select()
                 self.var_zprtx.set("on")
                 self.toggle_zprtx(self.var_zprtx)
-            self.open_buttons["warp"].configure(state="normal", fg_color=COLOR_MAIN,
-                                                border_color=COLOR_MAIN, text_color="#000000")
+            self.open_buttons["warp"].configure(state="normal", fg_color=accent_for("warp"),
+                                                border_color=accent_for("warp"), text_color="#000000")
             if not self._launch_warp():
                 var.set("off")
                 self.switch_widgets["warp"].deselect()
