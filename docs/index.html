@@ -1,1 +1,474 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Proximity | Новогодний счётчик скачиваний</title>
+<meta name="description" content="Сколько раз скачали утилиту Proximity автора shprot на GitHub.">
+<meta name="theme-color" content="#101014">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
 
+<style>
+:root{
+  --bg:#101014;
+  --card:#18181c;
+  --line:rgba(255,255,255,.09);
+  --text:#f5f5f5;
+  --muted:#9a9aa3;
+  --blue:#26bbff;
+  --red:#e5323b;
+  --gold:#ffcf5c;
+  --green:#2fbf71;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  min-height:100vh;
+  min-height:100svh;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%,rgba(38,187,255,.13),transparent 70%),
+    radial-gradient(ellipse 50% 40% at 8% 100%,rgba(229,50,59,.14),transparent 70%),
+    radial-gradient(ellipse 50% 40% at 92% 100%,rgba(47,191,113,.12),transparent 70%),
+    var(--bg);
+  color:var(--text);
+  font-family:'Montserrat','Segoe UI',Arial,sans-serif;
+  overflow-x:hidden;
+  display:flex;flex-direction:column;
+}
+
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+/* ── гирлянда ── */
+.garland{position:fixed;top:0;left:0;width:100%;height:56px;z-index:4;pointer-events:none}
+.garland svg{position:absolute;inset:0;width:100%;height:100%}
+.bulb{
+  position:absolute;width:11px;height:16px;margin-left:-5px;
+  border-radius:50% 50% 50% 50% / 38% 38% 62% 62%;
+  background:var(--c);
+  box-shadow:0 0 12px 3px var(--c);
+  animation:twinkle 1.8s ease-in-out infinite;
+}
+.bulb::before{
+  content:'';position:absolute;left:3px;top:-4px;width:5px;height:5px;
+  background:#3a3a42;border-radius:1px;
+}
+@keyframes twinkle{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── контент ── */
+main{
+  flex:1;position:relative;z-index:2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;
+  padding:80px 16px 160px;
+}
+
+.timer{width:100%;margin-bottom:28px}
+.timer-title{
+  font-size:12px;font-weight:900;letter-spacing:3px;text-transform:uppercase;
+  color:var(--gold);margin-bottom:10px;
+}
+.timer-grid{display:flex;justify-content:center;gap:8px}
+.unit{
+  flex:0 1 78px;min-width:0;padding:10px 0 8px;
+  background:var(--card);border:1px solid var(--line);
+  border-top:3px solid var(--red);border-radius:8px;
+}
+.unit b{display:block;font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
+.unit span{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase}
+
+h1{
+  max-width:820px;
+  font-size:clamp(22px,3.6vw,40px);font-weight:900;line-height:1.25;
+  text-transform:uppercase;margin-bottom:36px;
+}
+h1 .accent{color:var(--gold)}
+h1 .author{color:var(--blue)}
+
+.card-wrap{position:relative;width:100%;max-width:1000px}
+.card{
+  position:relative;overflow:hidden;
+  background:linear-gradient(180deg,#1f1f25,var(--card));
+  border:1px solid var(--line);border-radius:16px;
+  padding:56px 24px 36px;
+  box-shadow:0 30px 80px rgba(0,0,0,.55);
+}
+.card::after{
+  content:'';position:absolute;left:0;bottom:0;width:100%;height:4px;
+  background:linear-gradient(90deg,var(--red),var(--gold),var(--green),var(--blue));
+}
+/* снежная шапка на карточке */
+.snowcap{
+  position:absolute;top:-10px;left:-4px;width:calc(100% + 8px);height:38px;
+  z-index:1;pointer-events:none;
+  filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));
+}
+
+.count{
+  --len:4;
+  font-size:min(240px, calc(min(88vw - 40px, 920px) / (var(--len) * .72)));
+  font-weight:900;line-height:1.05;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+  background:linear-gradient(180deg,#fff 35%,#bfe9ff 65%,var(--blue));
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 32px rgba(38,187,255,.35));
+}
+.count.done{animation:pop .6s ease-out}
+@keyframes pop{40%{transform:scale(1.05);filter:drop-shadow(0 0 56px rgba(255,207,92,.7))}}
+
+.count-label{
+  margin-top:8px;
+  font-size:13px;font-weight:700;letter-spacing:5px;text-transform:uppercase;
+  color:var(--muted);
+}
+
+.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:28px}
+.chip{
+  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:6px;
+  padding:10px 16px;font-size:13px;color:var(--muted);
+}
+.chip b{color:var(--text);margin-left:6px;font-variant-numeric:tabular-nums}
+
+.status{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin-top:18px;font-size:12px;color:var(--muted);min-height:18px;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.status.ok .dot{background:var(--green);box-shadow:0 0 8px var(--green);animation:twinkle 1.8s infinite}
+.status.warn .dot{background:var(--gold)}
+.status.err .dot{background:var(--red)}
+
+.btn{
+  display:inline-block;margin-top:32px;
+  background:var(--blue);color:#07131b;text-decoration:none;
+  font-size:13px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;
+  padding:16px 34px;border-radius:6px;
+  transition:filter .2s,transform .2s;
+}
+.btn:hover{filter:brightness(1.15);transform:translateY(-2px)}
+.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+/* ── сугробы и ёлки ── */
+.scene{position:fixed;left:0;bottom:22px;width:100%;height:170px;z-index:1;pointer-events:none}
+.drift{position:absolute;left:0;bottom:0;width:100%;height:70px}
+.tree{position:absolute;bottom:22px;width:90px;height:130px}
+.tree.t1{left:3%}
+.tree.t2{left:calc(3% + 66px);width:60px;height:88px;bottom:18px}
+.tree.t3{right:3%}
+.tree.t4{right:calc(3% + 66px);width:60px;height:88px;bottom:18px}
+
+.ground{position:fixed;left:0;bottom:0;width:100%;height:23px;background:#dcebf8;z-index:1}
+footer{
+  position:relative;z-index:2;text-align:center;
+  padding:0 16px 6px;font-size:11px;font-weight:700;color:#33465c;
+}
+
+@media(max-width:600px){
+  main{padding:72px 12px 130px}
+  .card{padding:48px 12px 28px}
+  .count-label{letter-spacing:3px}
+  .tree.t2,.tree.t4{display:none}
+  .tree{width:60px;height:88px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bulb,.status .dot,.count.done{animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="garland" id="garland" aria-hidden="true"></div>
+
+<main>
+  <div class="timer" role="timer">
+    <div class="timer-title">До <span id="ny-year">2027</span> года осталось</div>
+    <div class="timer-grid">
+      <div class="unit"><b id="t-d">00</b><span id="l-d">дней</span></div>
+      <div class="unit"><b id="t-h">00</b><span id="l-h">часов</span></div>
+      <div class="unit"><b id="t-m">00</b><span id="l-m">минут</span></div>
+      <div class="unit"><b id="t-s">00</b><span id="l-s">секунд</span></div>
+    </div>
+  </div>
+
+  <h1><span class="accent">Скачиваний</span> утилиты Proximity<br>автора <span class="author">shprot</span> на GitHub</h1>
+
+  <div class="card-wrap">
+    <svg class="snowcap" viewBox="0 0 1000 38" preserveAspectRatio="none" aria-hidden="true">
+      <path fill="#eef7ff" d="M0 16Q0 6 20 6H980Q1000 6 1000 16Q990 28 965 20Q945 14 920 22Q895 38 870 22Q830 12 790 20Q770 24 745 19Q720 14 700 25Q680 36 660 22Q610 12 560 20Q535 26 510 19Q480 12 450 22Q430 34 408 21Q370 13 330 20Q305 26 280 19Q250 12 220 24Q200 37 178 22Q140 12 100 20Q75 26 55 19Q30 14 14 24Q0 28 0 16Z"/>
+    </svg>
+    <div class="card">
+      <div class="count" id="count">0</div>
+      <div class="count-label">всего скачиваний</div>
+
+      <div class="chips">
+        <div class="chip">Последний релиз <b id="latest">···</b></div>
+        <div class="chip">Версий выпущено <b id="releases">···</b></div>
+      </div>
+
+      <div class="status" id="status" role="status"><span class="dot"></span><span id="status-text">Загружаем данные с GitHub…</span></div>
+    </div>
+  </div>
+
+  <a class="btn" href="https://github.com/shprttx/Proximity/releases" target="_blank" rel="noopener">Открыть релизы на GitHub</a>
+</main>
+
+<div class="scene" aria-hidden="true">
+  <svg class="tree t1" viewBox="0 0 90 130"></svg>
+  <svg class="tree t2" viewBox="0 0 90 130"></svg>
+  <svg class="tree t3" viewBox="0 0 90 130"></svg>
+  <svg class="tree t4" viewBox="0 0 90 130"></svg>
+  <svg class="drift" viewBox="0 0 1440 70" preserveAspectRatio="none">
+    <path fill="#8fa9c4" opacity=".35" d="M0 30C180 0 330 55 560 38S900 4 1120 30S1360 40 1440 18V70H0Z"/>
+    <path fill="#dcebf8" d="M0 52C200 28 380 68 640 52S980 30 1200 52S1380 56 1440 44V70H0Z"/>
+  </svg>
+</div>
+
+<div class="ground" aria-hidden="true"></div>
+<footer>© <span id="year">2026</span> Shprot · MIT License</footer>
+
+<script>
+const API = 'https://api.github.com/repos/shprttx/Proximity/releases';
+const CACHE_KEY = 'proximity_stats';
+const REFRESH_MS = 5 * 60 * 1000;   // GitHub даёт 60 запросов в час с одного IP
+
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('ru-RU');
+
+/* ── отсчёт до Нового года (по часам посетителя) ── */
+(function(){
+  const year = new Date().getFullYear();
+  const target = new Date(year + 1, 0, 1);
+  $('ny-year').textContent = year + 1;
+  $('year').textContent = year;
+
+  // 1 день, 2 дня, 5 дней
+  const word = (n, [one, few, many]) => {
+    if(n % 100 >= 11 && n % 100 <= 14) return many;
+    if(n % 10 === 1) return one;
+    return n % 10 >= 2 && n % 10 <= 4 ? few : many;
+  };
+  const set = (key, n, forms) => {
+    $('t-' + key).textContent = String(n).padStart(2, '0');
+    $('l-' + key).textContent = word(n, forms);
+  };
+
+  function update(){
+    const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+    set('d', Math.floor(left / 86400),      ['день', 'дня', 'дней']);
+    set('h', Math.floor(left / 3600) % 24,  ['час', 'часа', 'часов']);
+    set('m', Math.floor(left / 60) % 60,    ['минута', 'минуты', 'минут']);
+    set('s', left % 60,                     ['секунда', 'секунды', 'секунд']);
+  }
+  update();
+  setInterval(update, 250);
+})();
+
+/* ── счётчик ── */
+let shown = 0;
+let rafId = 0;
+
+function animateTo(target){
+  const el = $('count');
+  const from = shown;
+  el.style.setProperty('--len', Math.max(fmt(target).length, 3));
+  if(from === target){ el.textContent = fmt(target); return; }
+
+  cancelAnimationFrame(rafId);
+  el.classList.remove('done');
+  const dur = 900;                    // как на старом сайте
+  const start = performance.now();
+
+  (function tick(now){
+    const p = Math.max(0, Math.min((now - start) / dur, 1));
+    const eased = 1 - Math.pow(1 - p, 3);
+    shown = Math.round(from + (target - from) * eased);
+    el.textContent = fmt(shown);
+    if(p < 1) rafId = requestAnimationFrame(tick);
+    else el.classList.add('done');
+  })(start);
+}
+
+function setStatus(type, text){
+  $('status').className = 'status ' + type;
+  $('status-text').textContent = text;
+}
+
+function render(s){
+  animateTo(s.total);
+  $('latest').textContent = s.tag;
+  $('releases').textContent = fmt(s.count);
+}
+
+/* GitHub отдаёт релизы страницами, поэтому собираем все */
+async function fetchReleases(){
+  const all = [];
+  for(let page = 1; page <= 10; page++){
+    const controller = new AbortController();
+    const tid = setTimeout(() => controller.abort(), 8000);
+    try{
+      const res = await fetch(`${API}?per_page=100&page=${page}`, { signal: controller.signal });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      all.push(...data);
+      if(data.length < 100) break;
+    } finally {
+      clearTimeout(tid);
+    }
+  }
+  return all;
+}
+
+function readCache(){
+  try{
+    const s = JSON.parse(localStorage.getItem(CACHE_KEY));
+    return s && Number.isFinite(s.total) ? s : null;
+  }catch(e){ return null; }
+}
+
+let lastTry = 0;
+let loading = false;
+
+async function loadStats(){
+  if(loading) return;
+  loading = true;
+  lastTry = Date.now();
+  const time = t => new Date(t).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+
+  try{
+    const data = await fetchReleases();
+    const total = data.reduce((sum, r) => sum + r.assets.reduce((a, x) => a + x.download_count, 0), 0);
+    const latest = data.find(r => !r.draft && !r.prerelease) || data[0];
+    const stats = {
+      total,
+      tag: latest ? (latest.tag_name || latest.name || '—') : '—',
+      count: data.length,
+      time: Date.now()
+    };
+    render(stats);
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify(stats)); }catch(e){}
+    setStatus('ok', `Данные GitHub · обновлено в ${time(stats.time)}`);
+  }catch(e){
+    const cached = readCache();
+    if(cached){
+      render(cached);
+      const day = new Date(cached.time).toLocaleDateString('ru-RU');
+      setStatus('warn', `GitHub сейчас недоступен · сохранённые данные от ${day}, ${time(cached.time)}`);
+    }else{
+      $('count').textContent = '—';
+      $('latest').textContent = '—';
+      $('releases').textContent = '—';
+      setStatus('err', 'Не удалось получить данные с GitHub. Обновите страницу позже.');
+    }
+  }finally{
+    loading = false;
+  }
+}
+
+loadStats();
+setInterval(() => { if(!document.hidden) loadStats(); }, REFRESH_MS);
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && Date.now() - lastTry >= REFRESH_MS) loadStats();
+});
+
+/* ── гирлянда ── */
+function buildGarland(){
+  const box = $('garland');
+  const W = window.innerWidth;
+  const spans = Math.max(2, Math.round(W / 240));
+  const step = W / spans;
+  const colors = ['#e5323b', '#ffcf5c', '#2fbf71', '#26bbff'];
+  let path = 'M0 4';
+  let bulbs = '';
+  let n = 0;
+  for(let i = 0; i < spans; i++){
+    const x0 = i * step;
+    path += ` Q${x0 + step / 2} 52 ${x0 + step} 4`;
+    for(const t of [.15, .38, .62, .85]){
+      const y = 4 + 96 * t * (1 - t);   // точка на той же кривой, что и провод
+      bulbs += `<span class="bulb" style="left:${x0 + step * t}px;top:${y + 3}px;--c:${colors[n % 4]};animation-delay:${(n % 4) * .45}s"></span>`;
+      n++;
+    }
+  }
+  box.innerHTML = `<svg><path d="${path}" fill="none" stroke="#3a3a42" stroke-width="2"/></svg>` + bulbs;
+}
+buildGarland();
+
+/* ── ёлки ── */
+document.querySelectorAll('.tree').forEach(svg => {
+  svg.innerHTML = `
+    <rect x="40" y="108" width="10" height="22" fill="#3b2a20"/>
+    <path fill="#175c3c" d="M45 14L68 48H57L77 78H64L86 112H4L26 78H13L33 48H22Z"/>
+    <path fill="#eef7ff" d="M45 14L57 32Q50 28 45 34Q40 28 33 32Z"/>
+    <circle cx="36" cy="58" r="3.5" fill="#e5323b"/>
+    <circle cx="56" cy="72" r="3.5" fill="#ffcf5c"/>
+    <circle cx="30" cy="94" r="3.5" fill="#26bbff"/>
+    <circle cx="62" cy="100" r="3.5" fill="#e5323b"/>
+    <path fill="#ffcf5c" d="M45 2L48 10L56 11L50 16L52 24L45 20L38 24L40 16L34 11L42 10Z"/>`;
+});
+
+/* ── снег ── */
+const canvas = $('snow');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, flakes = [], last = 0, snowRaf = 0;
+
+function newFlake(anyY){
+  const depth = Math.random();            // 0 — далеко, 1 — близко
+  return {
+    x: Math.random() * W,
+    y: anyY ? Math.random() * H : -10,
+    r: .8 + depth * 2.8,
+    vy: 18 + depth * 52,                  // пикселей в секунду
+    sway: 8 + Math.random() * 22,
+    phase: Math.random() * Math.PI * 2,
+    a: .25 + depth * .6
+  };
+}
+
+function resize(){
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const count = Math.min(240, Math.round(W * H / 7000));
+  flakes = Array.from({ length: count }, () => newFlake(true));
+}
+
+function snow(ts){
+  const dt = Math.min((ts - last) / 1000, .05);
+  last = ts;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  for(let i = 0; i < flakes.length; i++){
+    const f = flakes[i];
+    f.y += f.vy * dt;
+    f.phase += dt;
+    if(f.y > H + 10) flakes[i] = newFlake(false);
+    ctx.globalAlpha = f.a;
+    ctx.beginPath();
+    ctx.arc(f.x + Math.sin(f.phase) * f.sway, f.y, f.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  snowRaf = requestAnimationFrame(snow);
+}
+
+let lastWidth = window.innerWidth;
+window.addEventListener('resize', () => {
+  resize();
+  if(window.innerWidth !== lastWidth){ lastWidth = window.innerWidth; buildGarland(); }
+});
+document.addEventListener('visibilitychange', () => {
+  cancelAnimationFrame(snowRaf);
+  if(!document.hidden){ last = performance.now(); snowRaf = requestAnimationFrame(snow); }
+});
+
+resize();
+last = performance.now();
+snowRaf = requestAnimationFrame(snow);
+</script>
+</body>
+</html>
