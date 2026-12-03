@@ -129,6 +129,19 @@
         "ru": "Всем привет! Зима уже наступила, а значит, самое время завезти праздничное настроение прямо в Proximity.\n\nЯ подготовил для вас декабрьский релиз, который выйдет уже сегодня в течение дня!",
         "en": "Hello everyone! Winter has officially arrived, which means it's time to bring some festive spirit into Proximity.\n\nI've prepared a December release for you that will drop later today!"
       }
+    },
+    {
+      "id": "2026-12-03!ny-release",
+      "date": "2026-12-03",
+      "type": "feature",
+      "title": {
+        "ru": "🎄Встречайте Новогоднее обновление 1.13.0 !",
+        "en": "🎄Meet New Year Update 1.13.0 !"
+      },
+      "text": {
+        "ru": "🎄 Новогодняя версию Proximity! ❄️\n\nОбновлён весь стиль приложения! Ёлочки и гирлянды встретят вас не только в главном меню, но и на экране запуска, в настройках и в меню уведомлений.\n\n✨ Что нового:\n\n❄️ Падающий снег и снежный взрыв при отключении всех утилит.\n🌈 Разноцветные кнопки, переключатели и переливающийся заголовок.\n📅 Счётчик дней до Нового года, а с 1 января поздравление.\n🎁 Окна и уведомления об обновлениях теперь в новогоднем стиле.\n🖱️ Прокрутка новостей колесом мыши стала быстрее.\n🌍 Новинки доступны на русском и английском, а выбранный язык запоминается.\n⚙️ Тему можно выключить: Настройки → Оформление → Новогодняя тема.\n\n🚀 Автозапуск ZAPRET / ZPRTX: выберите утилиту в настройках, и вместо окна выбора сразу откроется её cmd, где можно подобрать удобную стратегию обхода. Если ничего не выбрать, всё работает как раньше.\n\n📦 Обновлён установщик Happ в Мастере установки, не забывайте обновляться! Также обновлена инструкция Happ + WARP.\n\n🌐 Добавлен сайт со счётчиком скачиваний:\nhttps://shprttx.github.io/Proximity\n\nСтраница на GitHub тоже переоделась к Новому году.\n\n🗓️ Новогоднее обновление действует с 3 декабря 2026 по 15 января 2027 года.\n\n🐞 Нашли ошибку? Пишите сюда:\nhttps://github.com/shprttx/Proximity/issues\n\nСпасибо, что пользуетесь Proximity! С наступающим! 🎅",
+        "en": "🎄 Meet the New Year version of Proximity! ❄️\n\nThe whole look of the app has been refreshed! Fir trees and garlands greet you not only in the main menu but also on the startup screen, in Settings and in the notifications menu.\n\n✨ What's new:\n\n❄️ Falling snow and a snow burst when you shut down all utilities.\n🌈 Colorful buttons, switches and a shimmering title.\n📅 A countdown of days until New Year, and a greeting from January 1.\n🎁 Update windows and notifications now have a New Year style.\n🖱️ Faster mouse wheel scrolling in the news feed.\n🌍 New features are available in Russian and English, and your language choice is now remembered.\n⚙️ You can turn the theme off: Settings → Appearance → New Year theme.\n\n🚀 ZAPRET / ZPRTX autostart: pick a utility in Settings, and its cmd window opens right away instead of the selection window, so you can find the bypass strategy that suits you. If you pick nothing, everything works as before.\n\n📦 The Happ installer in the Installation Wizard has been updated, so don't forget to update! The Happ + WARP guide has been updated too.\n\n🌐 New website with a download counter:\nhttps://shprttx.github.io/Proximity\n\nThe GitHub page has also dressed up for the New Year.\n\n🗓️ The New Year update runs from December 3, 2026 to January 15, 2027.\n\n🐞 Found a bug? Report it here:\nhttps://github.com/shprttx/Proximity/issues\n\nThank you for using Proximity! Happy holidays! 🎅"
+      }
     }
   ]
 }
