@@ -28,7 +28,7 @@
 <div align="center">
 	<br />
 	<p>
-		<img width="1248" height="832" alt="" src="Images/main" />	
+		<img width="1248" height="832" alt="" src="Images/main_Christmas.jpg" />	
 	</p>
 </div>
 
@@ -38,10 +38,10 @@
 
 <sub>❄️ Вы смотрите новогоднюю тему этой страницы, которая будет действовать с 3 декабря 2026 года по 15 января 2027 года 🎄</sub>
 
-<br /><br />
+<br />
 
 **Все инструменты обхода блокировок в одном окне**  
-Включил тумблер — получил обход ✨
+Включил тумблер - получил обход ✨
 
 </div>
 
@@ -61,8 +61,8 @@
 <div align="center">
 <table>
 <tr>
-<td width="50%"><img src="Images/VMAIN.png" alt="" width="100%"></td>
-<td width="50%"><img src="Images/TRAY.png" alt="" width="100%"></td>
+<td width="50%"><img src="Images/c_MAIN.png" alt="" width="100%"></td>
+<td width="50%"><img src="Images/TRY.png" alt="" width="100%"></td>
 </tr>
 </table>
 </div>
@@ -76,6 +76,9 @@
 ### 🎚️ Ползунки
 
 Главные переключатели режимов обхода. Рядом с каждым есть дополнительная кнопка:
+
+
+
 
 - **Happ VPN + ZPRTX** - открывает окно, если оно свёрнуто в трей
 - **Остальные** - ведут на официальные страницы разработчиков
@@ -98,12 +101,15 @@
 Выберите нужный движок, и он запустится в CMD-консоли.
 
 <div align="center">
-<img src="Images/CH.png" alt="" width="50%">
+<img src="Images/c_vibor.png" alt="" width="50%">
 </div>
 
 </details>
 
 ### 🧰 Кнопки
+
+
+
 
 - ⏻ **Выключатель всего** - по очереди останавливает Happ, TG Proxy, WARP и Дискорд + Ютуб. Сопровождается красной ударной волной по фону
 - 🧙 **Мастер установщик** - выборочная установка Happ VPN и Cloudflare WARP
@@ -120,7 +126,7 @@
 <div align="center">
 <table>
 <tr>
-<td width="50%"><img src="Images/WIZZ.png" alt="" width="90%"></td>
+<td width="50%"><img src="Images/c_WIZZ.png" alt="" width="90%"></td>
 </tr>
 </table>
 </div>
@@ -133,6 +139,9 @@
 <br>
 
 Тонкая настройка поведения приложения:
+
+
+
 
 - автозапуск с Windows
 - старт свёрнутым в трей
@@ -149,6 +158,25 @@
 
 </details>
 
+<details>
+<summary>📢 <b>Уведомления и сообщения от автора</b> - развернуть описание и скриншот</summary>
+
+<br>
+
+Встроенная лента оповещений прямо внутри **Proximity**, через которую я сообщаю об выходе обновлений, сезонных ивентах, экстренных ситуациях, а также советами по настройке без необходимости постоянно проверять GitHub.
+
+<div align="center">
+<table>
+<tr>
+<td align="center">
+  <img src="Images/c_NEWS.png" alt="Уведомления и сообщения от автора" width="85%" />
+</td>
+</tr>
+</table>
+</div>
+
+</details>
+
 > [!TIP]
 > Можно использовать любые свои или купленные конфигурационные ссылки.
 
@@ -156,20 +184,35 @@
 
 Все инструменты **регулярно обновляются** своими авторами.
 
-- <img src="https://github.com/Happ-proxy.png" height=18 /> **[Happ VPN](https://github.com/Happ-proxy)** - продвинутый инструмент маршрутизации и конфигураций для управления трафиком. Инструкция и установщик вшиты.  
+
+
+
+- <img src="https://github.com/Happ-proxy.png" height=18 /> **[Happ VPN](https://github.com/Happ-proxy)**продвинутый инструмент маршрутизации и конфигураций для управления трафиком. Инструкция и установщик вшиты.  
   Автор: [**Happ**](https://github.com/Happ-proxy)
 
+
+
+
 - <img src="https://cdn-icons-png.flaticon.com/128/5968/5968804.png" height=18 /> **TG Proxy** - локальный MTProto-прокси для Telegram Desktop, ускоряет работу Telegram через WebSocket-соединения. Данные передаются в зашифрованном виде, сторонние сервера не нужны.  
-  Автор: [**Flowseal**](https://github.com/Flowseal)
+  Автор: [**Flowseal**](https://github.com/Flowseal/tg-ws-proxy)
+
+
+
 
 - <img src="https://cdn.simpleicons.org/cloudflare/F38020" height=18 /> **[Cloudflare WARP](https://one.one.one.one)** - объединяет функции VPN и безопасного DNS-резолвера. Ускоряет загрузку сайтов и открывает доступ к зарубежным ИИ-моделям (Gemini, Claude, ChatGPT).  
   Автор: [**Cloudflare, Inc.**](https://one.one.one.one)
 
+
+
+
 - <img src="https://github.com/shprttx.png" height=18 /> **ZPRTX** - сборка, объединившая версию от **Lux1de** и версию от **Flowseal**.  
   Автор: [**Shprot**](https://github.com/shprttx)
 
+
+
+
 - <img src="https://cdn-icons-png.flaticon.com/128/5968/5968756.png" height=18 /> <img src="https://cdn-icons-png.flaticon.com/128/1384/1384060.png" height=18 /> **ZAPRET-DISCORD-YOUTUBE** - оригинал от **Flowseal**.  
-  Автор: [**Flowseal**](https://github.com/Flowseal)
+  Автор: [**Flowseal**](https://github.com/Flowseal/zapret-discord-youtube)
 
 <br>
 
@@ -186,5 +229,5 @@
 </p>
 
 <div align="center">
-<sub>❄️ Made by &amp; by <a href="https://github.com/shprttx">Shprot</a> 🎄</sub>
+<sub>❄️ Made by <a href="https://github.com/shprttx">Shprot</a> 🎄</sub>
 </div>
