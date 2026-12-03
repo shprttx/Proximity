@@ -32,9 +32,9 @@
     },
     "zapret": {
       "name": "ZAPRET",
-      "version": "1.10.4",
-      "url": "https://raw.githubusercontent.com/shprttx/Proximity/main/engines/ZAPRET_1.10.4.zip",
-      "sha256": "1F88E41FA546DB8CFCBE380A09CFA6A82323551D0D4240C245A4F1A04A4D4FEC",
+      "version": "2.0.0",
+      "url": "https://raw.githubusercontent.com/shprttx/Proximity/main/engines/ZAPRET_2.0.0.zip",
+      "sha256": "F2CCA9A6034F116BA2FDAAB6E7097A0CA203555471300A5D6D483B3919F37F96",
       "target": "zapret"
     }
   },
