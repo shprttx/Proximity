@@ -1,0 +1,83 @@
+name: Build Proximity
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Proximity.py
+      - version_file.txt
+      - .github/workflows/build.yml
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Создать черновик релиза"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install libraries
+        run: python -m pip install pyinstaller customtkinter pillow psutil pystray
+
+      - name: Download Tools and sounds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download assets --repo "${{ github.repository_owner }}/Proximity-assets" --pattern build-assets.zip
+          Expand-Archive build-assets.zip -DestinationPath .
+          foreach ($path in "Tools/Proximity.ico", "sounds/click.wav", "version_file.txt") {
+            if (-not (Test-Path $path)) { throw "Не найден файл $path" }
+          }
+
+      - name: Read version
+        run: |
+          $match = Select-String -Path Proximity.py -Pattern '^CURRENT_VERSION\s*=\s*"([^"]+)"'
+          if (-not $match) { throw "Не найден CURRENT_VERSION" }
+          "VERSION=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_ENV
+
+      - name: Build exe
+        run: >
+          python -m PyInstaller --onefile --noconsole --clean --name "Proximity"
+          --icon="Tools\Proximity.ico"
+          --add-data "Tools;Tools"
+          --add-data "sounds;sounds"
+          --hidden-import "pystray._win32"
+          --hidden-import "PIL._imagingtk"
+          --hidden-import "PIL._tkinter_finder"
+          --hidden-import "psutil"
+          --version-file="version_file.txt"
+          Proximity.py
+
+      - name: Calculate SHA256
+        run: |
+          $hash = (Get-FileHash dist/Proximity.exe -Algorithm SHA256).Hash
+          "SHA256=$hash" >> $env:GITHUB_ENV
+          "### Proximity $env:VERSION" >> $env:GITHUB_STEP_SUMMARY
+          "SHA256 для update.json: ``$hash``" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Proximity-${{ env.VERSION }}
+          path: dist/Proximity.exe
+
+      - name: Create draft release
+        if: github.event_name == 'workflow_dispatch' && inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$env:VERSION" dist/Proximity.exe
+          --draft
+          --target "${{ github.sha }}"
+          --title "Proximity $env:VERSION"
+          --notes "SHA256: $env:SHA256"
