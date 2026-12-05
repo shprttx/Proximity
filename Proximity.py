@@ -344,7 +344,6 @@ SERVICE_PROCESS_NAMES = {
 }
 
 
-# ───────────────────────── НОВОГОДНЯЯ ТЕМА ─────────────────────────
 NY_RED, NY_GOLD, NY_GREEN = "#ff5263", "#ffc94d", "#3ddc84"
 NY_VIOLET, NY_PINK        = "#c77dff", "#ff6fb5"
 NY_LIGHTS = [NY_RED, NY_GOLD, NY_GREEN, NY_VIOLET, NY_PINK]
@@ -399,7 +398,6 @@ def _ru_days(n):
 
 
 def new_year_line(lang, today=None):
-    """Строка под заголовком. Дата берётся из настроек ПК пользователя."""
     today = today or datetime.date.today()
     if today.month == 1:
         return "С Новым годом всех!" if lang == "RU" else "Happy New Year, everyone!"
@@ -410,7 +408,6 @@ def new_year_line(lang, today=None):
 
 
 def new_year_greeting(lang, today=None):
-    """Поздравление в шапке настроек."""
     today = today or datetime.date.today()
     if today.month == 1:
         return f"С Новым {today.year} годом!" if lang == "RU" else f"Happy New Year {today.year}!"
@@ -462,11 +459,10 @@ def play_ui_sound(sound_type):
         threading.Thread(target=winsound.PlaySound, args=(path, winsound.SND_FILENAME), daemon=True).start()
 
 
-NOTES_WHEEL_STEP = 90     # пикселей ленты новостей на один щелчок колеса
+NOTES_WHEEL_STEP = 90
 
 
 def wheel_scroll(canvas, delta):
-    """Прокрутка на заметный шаг, независимо от yscrollincrement холста."""
     box = canvas.bbox("all")
     if not box or not delta:
         return
@@ -478,7 +474,6 @@ def wheel_scroll(canvas, delta):
 
 
 class NotesScrollFrame(ctk.CTkScrollableFrame):
-    """Лента новостей с быстрой прокруткой колесом."""
 
     def _mouse_wheel_all(self, event):
         w = event.widget
@@ -634,8 +629,6 @@ def attach_selectable_note_text(parent, text, lang, width=460, on_fit=None):
     fit = {"w": 0, "h": 0, "job": None}
 
     def widget_scale():
-        # CTkTextbox.configure(height=...) takes LOGICAL pixels and multiplies by the
-        # DPI scale itself, while Text.count(...) returns PHYSICAL pixels.
         try:
             return float(box._get_widget_scaling()) or 1.0
         except Exception:
@@ -651,8 +644,6 @@ def attach_selectable_note_text(parent, text, lang, width=460, on_fit=None):
             if not inner.winfo_exists():
                 return
             inner.update_idletasks()
-            # Not laid out yet: wrapping would be computed for a tiny width.
-            # <Configure> fires again once the real width is known.
             if inner.winfo_width() < 80:
                 return
             counted = inner.count("1.0", "end", "ypixels")
@@ -683,14 +674,12 @@ def attach_selectable_note_text(parent, text, lang, width=460, on_fit=None):
             fit["job"] = None
 
     def on_text_configure(event):
-        # Only re-measure when the WIDTH changed (height changes come from us).
         if event.width != fit["w"]:
             fit["w"] = event.width
             schedule_fit()
 
     inner.bind("<Configure>", on_text_configure, add="+")
 
-    # Safety passes: fonts (emoji fallback) may finish loading after the first layout.
     for delay in (60, 250, 700):
         box.after(delay, schedule_fit)
     return box
@@ -861,7 +850,6 @@ LOCALES = {
 
 
 def draw_tree(canvas, x, base_y, h, tags="deco"):
-    """Ёлка с игрушками и звездой. x — центр, base_y — низ ствола, h — высота."""
     w = h * 0.72
     canvas.create_rectangle(x - h*0.06, base_y - h*0.14, x + h*0.06, base_y,
                             fill="#5a3b28", outline="", tags=tags)
@@ -888,7 +876,6 @@ def draw_tree(canvas, x, base_y, h, tags="deco"):
 
 
 class FestiveCanvas(ctk.CTkCanvas):
-    """Холст со снегом, гирляндой и ёлками. Все размеры задаются в логических пикселях."""
     FRAME_MS = 33
 
     def __init__(self, master, height, width=100, bg=None, snow=0, garland=False,
@@ -902,7 +889,7 @@ class FestiveCanvas(ctk.CTkCanvas):
                          bg=bg or COLOR_FRAME, highlightthickness=0, bd=0)
         self._snow_count = snow
         self._garland    = garland
-        self._trees      = trees          # (доля ширины, высота ёлки)
+        self._trees      = trees
         self._ground     = ground
         self._flakes     = []
         self._bulbs      = []
@@ -922,7 +909,6 @@ class FestiveCanvas(ctk.CTkCanvas):
             self._job = None
         super().destroy()
 
-    # ── построение ──
     def _layout(self, event):
         if (event.width, event.height) == (self._cw, self._ch):
             return
@@ -977,13 +963,12 @@ class FestiveCanvas(ctk.CTkCanvas):
                 n += 1
 
     def on_layout(self):
-        """Для наследников: дорисовать своё после построения."""
+        pass
 
     def on_frame(self, frame_no):
-        """Для наследников: своя анимация."""
+        pass
 
     def burst(self, x, y, count=60):
-        """Снежный взрыв из точки (x, y)."""
         s = self.s
         for _ in range(count):
             angle = random.uniform(0, 2*math.pi)
@@ -993,12 +978,11 @@ class FestiveCanvas(ctk.CTkCanvas):
             self._burst.append([item, speed*math.cos(angle), speed*math.sin(angle),
                                 random.randint(18, 34)])
 
-    # ── анимация ──
     def _tick(self):
         try:
             if not self.winfo_exists():
                 return
-            if not self.winfo_viewable():          # окно в трее — не тратим процессор
+            if not self.winfo_viewable():
                 self._job = self.after(500, self._tick)
                 return
             self._frame_no += 1
@@ -1028,7 +1012,6 @@ class FestiveCanvas(ctk.CTkCanvas):
 
 
 class NewYearHeader(FestiveCanvas):
-    """Шапка главного экрана: гирлянда, снег, заголовок и отсчёт."""
 
     def __init__(self, master, lang):
         super().__init__(master, height=128, width=386, snow=28, garland=True)
@@ -1049,7 +1032,7 @@ class NewYearHeader(FestiveCanvas):
         if frame_no % 4 == 0:
             self._pulse = (self._pulse + 1) % len(PULSE_COLORS)
             self.itemconfig("title", fill=PULSE_COLORS[self._pulse])
-        if frame_no % 30 == 0:                     # дата могла смениться
+        if frame_no % 30 == 0:
             self.itemconfig("count", text=new_year_line(self.lang))
 
     def set_lang(self, lang):
@@ -1058,7 +1041,6 @@ class NewYearHeader(FestiveCanvas):
 
 
 class NewYearFooter(FestiveCanvas):
-    """Низ главного экрана: сугроб, ёлки и подпись."""
 
     def __init__(self, master):
         super().__init__(master, height=48, width=382, snow=14, ground=True,
@@ -1070,23 +1052,20 @@ class NewYearFooter(FestiveCanvas):
 
 
 def tree_strip(parent, bg, height=38):
-    """Три маленькие ёлки для шапок и подвалов окон."""
     return FestiveCanvas(parent, height=height, width=140, bg=bg,
                          trees=((0.27, height*0.60), (0.50, height*0.80), (0.73, height*0.60)))
 
 
-NY_POPUP_HEAD  = 33     # гирлянда сверху всплывающего окна
-NY_POPUP_FOOT  = 35     # сугроб с ёлками снизу
+NY_POPUP_HEAD  = 33
+NY_POPUP_FOOT  = 35
 NY_POPUP_EXTRA = NY_POPUP_HEAD + NY_POPUP_FOOT
 
 
 def popup_extra():
-    """Насколько выше делать всплывающее окно, чтобы поместились украшения."""
     return NY_POPUP_EXTRA if NEW_YEAR else 0
 
 
 def decorate_popup(frame):
-    """Гирлянда, снег и ёлки в рамке окна. Вызывать до упаковки остального содержимого."""
     if not NEW_YEAR:
         return
     FestiveCanvas(frame, height=28, width=280, snow=16, garland=True
@@ -1097,7 +1076,6 @@ def decorate_popup(frame):
 
 
 def popup_intro_canvas(window, width, height):
-    """Холст для вступительной анимации окна; в новогодней теме — со снегом и ёлками."""
     if NEW_YEAR:
         return FestiveCanvas(window, height=height, width=width, bg=COLOR_BG, snow=45,
                              garland=True, ground=True,
@@ -1123,7 +1101,6 @@ class BubbleBackground(ctk.CTkCanvas):
             self._spawn(init=True)
 
     def reset(self):
-        """Перестроить фон после смены темы."""
         self.delete("all")
         self.bubbles.clear()
         self._fill()
@@ -1137,7 +1114,7 @@ class BubbleBackground(ctk.CTkCanvas):
             core_id = self.create_oval(x-r, y-r, x+r, y+r, fill=color, outline="")
             self.bubbles.append({
                 "glow_id": None, "core_id": core_id, "x": x, "y": y, "r": r,
-                "speed": -random.uniform(0.4, 0.5 + r*0.35),   # минус — падает вниз
+                "speed": -random.uniform(0.4, 0.5 + r*0.35),
                 "color": color, "swing_offset": random.uniform(0, 10),
                 "push_x": 0.0, "push_y": 0.0,
             })
@@ -2050,7 +2027,7 @@ class ProximityApp(ctk.CTk):
             "start_minimized": _state.get("start_minimized", False),
             "confirm_close":   _state.get("confirm_close", True),
             "auto_launch":     _state.get("auto_launch", []),
-            "auto_zprtx_choice": _state.get("auto_zprtx_choice", ""),   # "", "zprtx" или "zapret"
+            "auto_zprtx_choice": _state.get("auto_zprtx_choice", ""),
         }
         self.var_choice = {
             tool: ctk.StringVar(value="on" if self.settings["auto_zprtx_choice"] == tool else "off")
@@ -2967,7 +2944,6 @@ class ProximityApp(ctk.CTk):
             return sw
 
         def make_choice_rows(parent):
-            """Два подползунка под автозапуском ZPRTX; включённым может быть только один."""
             self._choice_switches = []
             for tool in ("zprtx", "zapret"):
                 ctk.CTkFrame(parent, fg_color="#242432", height=1).pack(fill="x")
@@ -3088,8 +3064,6 @@ class ProximityApp(ctk.CTk):
                         font=(FONT_NAME, 12), text_color="#666677",
                         justify="center").pack()
         else:
-            # While bubbles are still settling to their real height (first ~1.5 s),
-            # keep the feed pinned to the newest message; after that the user is in control.
             autoscroll = {"on": True}
 
             def stick_to_bottom():
@@ -3208,7 +3182,7 @@ class ProximityApp(ctk.CTk):
             self.bg_canvas.reset()
             self.show_settings_screen()
 
-        self.after(150, refresh)    # даём переключателю доиграть, потом перерисовываем
+        self.after(150, refresh)
 
     def toggle_autostart(self, var):
         on = var.get() == "on"
@@ -3244,7 +3218,6 @@ class ProximityApp(ctk.CTk):
             self._save_setting("auto_zprtx_choice", "")
 
     def _sync_choice_rows(self):
-        """Подползунки активны только при включённом автозапуске ZPRTX."""
         enabled = self.var_auto_zprtx.get() == "on"
         for sw, label in self._choice_switches:
             try:
@@ -3989,7 +3962,7 @@ class ProximityApp(ctk.CTk):
                 if not ok:
                     self._zprtx_revert_off()
 
-            if preset == "zprtx":              # выбрано в настройках — окно не нужно
+            if preset == "zprtx":
                 on_result(self._start_zprtx())
             elif preset == "zapret":
                 on_result(self._start_zapret())
