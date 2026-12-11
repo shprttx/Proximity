@@ -22,46 +22,76 @@ SOFTWARE.
 
 ---
 
-Third-Party Software Credits and Licenses:
+Third-Party Software Credits and Licenses
 
-This repository bundles or depends on the following third-party open-source 
-components, which are governed by their respective licenses:
+This project's own code (the Proximity application itself) is licensed under
+the MIT License above.
+
+Proximity is a launcher. It installs, starts and stops the third-party tools
+listed below and does not carry any network traffic itself. This repository
+and the released Proximity.exe bundle or depend on the following third-party
+components, each of which remains governed by its own original license.
+Nothing in this notice extends the MIT License to components that are not
+MIT-licensed, and nothing here grants rights beyond what each original
+license permits.
+
+Proximity is an independent project and is not affiliated with, sponsored by
+or endorsed by any of the authors or companies named below. All product names
+and trademarks belong to their respective owners.
 
 1. zapret (DPI bypass core utility)
    - Developed by bol-van
    - Licensed under the MIT License
    - Source: https://github.com/bol-van/zapret
 
-2. WinDivert (Network packet capture driver)
+2. zapret-discord-youtube (Windows launcher scripts and strategies)
+   - Developed by Flowseal
+   - Source: https://github.com/Flowseal/zapret-discord-youtube
+   - Used under the license published in that repository.
+
+3. TG WS Proxy (local MTProto proxy for Telegram Desktop)
+   - Developed by Flowseal
+   - Licensed under the MIT License
+   - Source: https://github.com/Flowseal/tg-ws-proxy
+
+4. WinDivert (network packet capture driver)
    - Developed by basil00
-   - Licensed under the GNU Lesser General Public License (LGPL) Version 3 
-     or GNU General Public License (GPL) Version 2, at the licensee's choice
+   - Licensed under the GNU Lesser General Public License (LGPL) Version 3
+     or the GNU General Public License (GPL) Version 2, at the licensee's
+     choice
    - Binary distributions of WinDivert are included in this project as-is,
      without modification. The corresponding source code and full license
      terms are available at: https://github.com/basil00/WinDivert
 
-3. Happ VPN (Network routing tool)
-   - Developed by Flyfrog LLC
-   - Proprietary, closed-source software. All original rights belong to
-     Flyfrog LLC. Included here solely as an installable component; no
-     license is granted or implied over Happ VPN itself.
-
-4. ZPRTX (DPI bypass utility and control launcher)
+5. ZPRTX (DPI bypass utility build)
    - Modified and streamlined by Shprot
-   - Based on core technologies by bol-van, Flowseal, and Lux1de
-   - Licensed under the MIT License
+   - Based on the work of bol-van, Flowseal and Lux1de
+   - Modifications made by Shprot are licensed under the MIT License. Parts
+     derived from the works of the authors named above remain subject to
+     their original licenses and copyright notices.
 
-5. Cloudflare One Client / WARP (Network routing tunnel)
+6. Happ VPN (network routing client)
+   - Developed by Happ (https://happ.info)
+   - Proprietary, closed-source software. All original rights belong to
+     Veltrixor LLC. Provided only as an installable component; no license is
+     granted or implied over Happ VPN itself. Use of Happ is subject to its
+     own Terms of Service.
+
+7. Cloudflare One Client / WARP (network routing tunnel)
    - Developed and owned by Cloudflare, Inc.
-   - Subject to the Cloudflare Terms of Service and WARP Privacy Policy. 
-     Used "as-is" in conjunction with routing tools to provide secure and 
-     stable connections to AI services.
+   - Proprietary software, subject to the Cloudflare Terms of Service and
+     Privacy Policy. Provided only as an unmodified, separately installed
+     component; Proximity only starts and stops it. No license is granted or
+     implied over WARP itself, and it is not guaranteed to work in every
+     region or on every network.
 
---- 
+8. Python libraries packaged into Proximity.exe
+   - CustomTkinter (MIT), Pillow (HPND), psutil (BSD-3-Clause),
+     pystray (LGPL-3.0) and PyInstaller (GPL-2.0-or-later with a special
+     exception that permits bundling), together with the Python runtime
+     (PSF License).
+   - Each is governed by the license published by its authors.
 
-This project's own code (the Proximity application itself) is licensed under
-the MIT License above. Each bundled third-party component remains governed
-by its own original license as listed here; nothing in this notice extends
-the MIT License to components that are not MIT-licensed, and nothing here
-grants rights beyond what each original license permits.
-
+Free server configurations that Proximity's in-app instructions link to
+(https://github.com/igareck/vpn-configs-for-russia, GPL-3.0) are not part of
+this project, are not bundled with it, and are owned by their author.
