@@ -1,6 +1,6 @@
-# Security Policy / Политика безопасности
+# Security Policy 
 
-## Supported Versions / Поддерживаемые версии
+## Supported Versions 
 
 Security updates and bug fixes are provided only for the latest release of **Proximity**.  
 Обновления безопасности и исправления ошибок выпускаются только для последней актуальной версии **Proximity**.
@@ -12,7 +12,7 @@ Security updates and bug fixes are provided only for the latest release of **Pro
 
 ---
 
-## Security Architecture / Безопасность приложения
+## Security Architecture 
 
 * **No Traffic Interception by Launcher:** Proximity acts strictly as a GUI launcher. It does not create its own VPN tunnel and does not route or collect your network traffic.
 * **Update Integrity (SHA-256):** Before applying any self-update, Proximity verifies the downloaded executable's SHA-256 checksum against `update.json` and aborts the update on any mismatch.
@@ -20,7 +20,7 @@ Security updates and bug fixes are provided only for the latest release of **Pro
 
 ---
 
-## Reporting a Vulnerability / Сообщить об уязвимости
+## Reporting a Vulnerability 
 
 If you discover a security vulnerability in `Proximity.py`, the auto-update mechanism, or bundled scripts, **please do not open a public Issue**.  
 Если вы обнаружили уязвимость в коде Proximity или в механизме автообновления, **пожалуйста, не создавайте публичный Issue**.
