@@ -31,6 +31,8 @@ Proximity is a launcher. It installs, starts and stops the third-party tools
 listed below and does not carry any network traffic itself. This repository
 and the released Proximity.exe bundle or depend on the following third-party
 components, each of which remains governed by its own original license.
+Some other tools are not included at all: Proximity downloads their official
+installers from the authors' own release pages when the user asks for it.
 Nothing in this notice extends the MIT License to components that are not
 MIT-licensed, and nothing here grants rights beyond what each original
 license permits.
@@ -39,10 +41,13 @@ Proximity is an independent project and is not affiliated with, sponsored by
 or endorsed by any of the authors or companies named below. All product names
 and trademarks belong to their respective owners.
 
-1. zapret (DPI bypass core utility)
+Bundled components
+
+1. zapret and zapret2 (DPI bypass core utilities)
    - Developed by bol-van
    - Licensed under the MIT License
    - Source: https://github.com/bol-van/zapret
+     and https://github.com/bol-van/zapret2
 
 2. zapret-discord-youtube (Windows launcher scripts and strategies)
    - Developed by Flowseal
@@ -54,7 +59,14 @@ and trademarks belong to their respective owners.
    - Licensed under the MIT License
    - Source: https://github.com/Flowseal/tg-ws-proxy
 
-4. WinDivert (network packet capture driver)
+4. ZPRTX (DPI bypass utility build)
+   - Modified and streamlined by Shprot
+   - Based on the work of bol-van, Flowseal and Lux1de
+   - Modifications made by Shprot are licensed under the MIT License. Parts
+     derived from the works of the authors named above remain subject to
+     their original licenses and copyright notices.
+
+5. WinDivert (network packet capture driver)
    - Developed by basil00
    - Licensed under the GNU Lesser General Public License (LGPL) Version 3
      or the GNU General Public License (GPL) Version 2, at the licensee's
@@ -63,19 +75,12 @@ and trademarks belong to their respective owners.
      without modification. The corresponding source code and full license
      terms are available at: https://github.com/basil00/WinDivert
 
-5. ZPRTX (DPI bypass utility build)
-   - Modified and streamlined by Shprot
-   - Based on the work of bol-van, Flowseal and Lux1de
-   - Modifications made by Shprot are licensed under the MIT License. Parts
-     derived from the works of the authors named above remain subject to
-     their original licenses and copyright notices.
-
-6. Happ VPN (network routing client)
-   - Developed by Happ (https://happ.info)
-   - Proprietary, closed-source software. All original rights belong to
-     Veltrixor LLC. Provided only as an installable component; no license is
-     granted or implied over Happ VPN itself. Use of Happ is subject to its
-     own Terms of Service.
+6. Cygwin runtime (cygwin1.dll, used by the zapret and ZPRTX binaries)
+   - Developed by the Cygwin authors
+   - Licensed under the GNU Lesser General Public License (LGPL) Version 3
+     or later
+   - Included as-is, without modification. Source code and license terms are
+     available at: https://cygwin.com
 
 7. Cloudflare One Client / WARP (network routing tunnel)
    - Developed and owned by Cloudflare, Inc.
@@ -91,6 +96,32 @@ and trademarks belong to their respective owners.
      exception that permits bundling), together with the Python runtime
      (PSF License).
    - Each is governed by the license published by its authors.
+
+---
+
+Components downloaded on request (not bundled)
+
+9. Happ (network routing client)
+   - Developed by Flyfrog LLC (https://www.happ.su)
+   - Proprietary software. All rights belong to its owners. Proximity does
+     not include or redistribute Happ: the installer is downloaded from
+     https://github.com/Happ-proxy/happ-desktop/releases, its checksum is
+     verified, and the user installs it. Use of Happ is subject to its own
+     terms.
+
+10. INCY Desktop (proxy client)
+   - Developed by the INCY team
+   - All rights belong to its owners. Proximity does not include or
+     redistribute INCY Desktop: with the permission of the INCY team, the
+     installer is downloaded from
+     https://github.com/INCY-DEV/incy-platforms/releases, its checksum is
+     verified, and the user installs it. Use of INCY is subject to its own
+     terms.
+
+Full license texts for some of the components above are in the
+third_party_licenses folder.
+
+---
 
 Free server configurations that Proximity's in-app instructions link to
 (https://github.com/igareck/vpn-configs-for-russia, GPL-3.0) are not part of
