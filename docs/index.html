@@ -4,10 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content="Proximity - удобная оболочка для сторонних сетевых инструментов Windows." />
+    <meta name="description" content="Proximity - оболочка для сторонних сетевых инструментов" />
     <meta property="og:title" content="Proximity" />
-    <meta property="og:description" content="Удобная оболочка для сторонних инструментов. Все утилиты принадлежат своим авторам." />
-    <meta property="og:image" content="https://raw.githubusercontent.com/shprttx/Proximity/main/Images/main_Christmas.jpg" />
+    <meta property="og:description" content="Оболочка для сторонних инструментов. Все утилиты принадлежат своим авторам." />
+    <meta property="og:image" content="https://raw.githubusercontent.com/shprttx/Proximity/main/Images/PROX2027.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>Proximity</title>
@@ -2310,18 +2310,18 @@
         const COMPONENTS = {
             happ: {
                 name: 'Happ',
-                author: 'Flyfrog LLC',
-                authorUrl: 'https://www.happ.su',
+                author: 'Happ',
+                authorUrl: 'https://happ.info',
                 lic: 'prop',
-                url: 'https://github.com/Happ-proxy/happ-desktop',
+                url: 'https://happ.info',
                 ru: {
                     tag: 'VPN-клиент',
-                    desc: 'Направляет трафик через сервер, который вы подключаете по своей ссылке или подписке. С версии 1.14.0 Proximity скачивает установщик с официального GitHub Happ и проверяет его.',
+                    desc: 'Направляет трафик через сервер, который вы подключаете по своей ссылке или подписке. Proximity ставит клиент и запускает его в один клик.',
                     f: [['Роль', 'маршрутизация трафика'], ['Конфиг', 'ссылка или подписка'], ['Лицензия', 'proprietary']]
                 },
                 en: {
                     tag: 'VPN client',
-                    desc: 'Routes traffic through a server you connect via your own link or subscription. Since 1.14.0 Proximity downloads the installer from the official Happ GitHub and verifies it.',
+                    desc: 'Routes traffic through a server you connect via your own link or subscription. Proximity installs and launches it in one click.',
                     f: [['Role', 'traffic routing'], ['Config', 'link or subscription'], ['License', 'proprietary']]
                 }
             },
@@ -2411,89 +2411,18 @@
                     desc: 'Ready-made launcher scripts and strategies for Windows, used under the author repository license.',
                     f: [['Role', 'launch strategies'], ['Platform', 'Windows'], ['License', 'repository']]
                 }
-            },
-            zapret: {
-                name: 'zapret · zapret2',
-                author: 'bol-van',
-                authorUrl: 'https://github.com/bol-van',
-                lic: 'mit',
-                url: 'https://github.com/bol-van/zapret',
-                ru: {
-                    tag: 'Ядро обхода DPI',
-                    desc: 'Основные компоненты, на которых построены zapret-discord-youtube и zprtx.',
-                    f: [['Роль', 'ядро'], ['Версии', 'zapret и zapret2'], ['Лицензия', 'MIT']]
-                },
-                en: {
-                    tag: 'DPI bypass core',
-                    desc: 'The core utilities that zapret-discord-youtube and zprtx are built on.',
-                    f: [['Role', 'core'], ['Versions', 'zapret and zapret2'], ['License', 'MIT']]
-                }
-            },
-            windivert: {
-                name: 'WinDivert',
-                author: 'basil00',
-                authorUrl: 'https://github.com/basil00',
-                lic: 'lgpl',
-                url: 'https://github.com/basil00/WinDivert',
-                ru: {
-                    tag: 'Сетевой драйвер',
-                    desc: 'Драйвер перехвата сетевых пакетов. Входит в сборку без изменений.',
-                    f: [['Роль', 'драйвер'], ['Изменения', 'нет'], ['Лицензия', 'LGPL-3.0 / GPL-2.0']]
-                },
-                en: {
-                    tag: 'Network driver',
-                    desc: 'A packet capture driver. Included without modification.',
-                    f: [['Role', 'driver'], ['Changes', 'none'], ['License', 'LGPL-3.0 / GPL-2.0']]
-                }
-            },
-            cygwin: {
-                name: 'Cygwin',
-                author: 'Cygwin authors',
-                authorUrl: 'https://cygwin.com',
-                lic: 'lgpl',
-                url: 'https://cygwin.com',
-                ru: {
-                    tag: 'Среда выполнения',
-                    desc: 'Библиотека cygwin1.dll, нужна исполняемым файлам zapret и zprtx. Входит в сборку без изменений.',
-                    f: [['Роль', 'runtime'], ['Файл', 'cygwin1.dll'], ['Лицензия', 'LGPL-3.0+']]
-                },
-                en: {
-                    tag: 'Runtime',
-                    desc: 'The cygwin1.dll library used by the zapret and zprtx binaries. Included without modification.',
-                    f: [['Role', 'runtime'], ['File', 'cygwin1.dll'], ['License', 'LGPL-3.0+']]
-                }
-            },
-            pylibs: {
-                name: 'Python',
-                author: 'авторы библиотек',
-                authorUrl: 'https://www.python.org',
-                lic: 'multi',
-                url: 'https://github.com/shprttx/Proximity/tree/main/third_party_licenses',
-                ru: {
-                    tag: 'Библиотеки приложения',
-                    desc: 'Python и библиотеки, из которых собран сам Proximity: CustomTkinter, Pillow, psutil, pystray, PyInstaller.',
-                    f: [['CustomTkinter', 'MIT'], ['Pillow', 'HPND'], ['psutil', 'BSD-3-Clause'], ['pystray', 'LGPL-3.0'], ['PyInstaller', 'GPL-2.0+ с исключением']]
-                },
-                en: {
-                    author: 'library authors',
-                    tag: 'Application libraries',
-                    desc: 'Python and the libraries Proximity itself is built from: CustomTkinter, Pillow, psutil, pystray, PyInstaller.',
-                    f: [['CustomTkinter', 'MIT'], ['Pillow', 'HPND'], ['psutil', 'BSD-3-Clause'], ['pystray', 'LGPL-3.0'], ['PyInstaller', 'GPL-2.0+ with exception']]
-                }
             }
         };
 
-        const LEDGER_ORDER = ['happ', 'incy', 'warp', 'tg', 'zdy', 'zprtx', 'zapret', 'windivert', 'cygwin', 'pylibs'];
+        const LEDGER_ORDER = ['happ', 'incy', 'warp', 'tg', 'zdy', 'zprtx'];
 
         const LIC_TEXT = {
             mit: 'MIT',
             prop: 'proprietary',
-            lgpl: 'LGPL',
-            multi: { ru: 'разные', en: 'various' },
             repo: { ru: 'лицензия репозитория', en: 'repository license' }
         };
 
-        const licLabel = (k) => (typeof LIC_TEXT[k] === 'string' ? LIC_TEXT[k] : LIC_TEXT[k][lang]);
+        const licLabel = (k) => (k === 'repo' ? LIC_TEXT.repo[lang] : LIC_TEXT[k]);
         const VIDEO_URL = 'https://github.com/shprttx/Proximity-assets/releases/download/assets/Proximity1.14.0.mp4';
         const IMG = (f) => `https://raw.githubusercontent.com/${REPO}/main/Images/${f}`;
 
