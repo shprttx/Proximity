@@ -91,7 +91,7 @@
         "en": "🍁 Welcome to version 1.12.0! 🍁\n\nThis update introduces a new utility update system in Proximity. TG Proxy has been updated to 1.11.1, ZAPRET to 1.10.3, and ZPRTX to 1.0.1.\n\nUtilities can now be updated separately from the main application, so updating them no longer requires rebuilding Proximity.\n\nThe application has also moved to a new Semantic Versioning (SemVer) system, and the current Proximity version is now displayed at the bottom of Settings."
       }
     },
-      {
+    {
       "id": "2026-11-20!tg-proxy-fix",
       "date": "2026-11-20",
       "type": "security",
@@ -103,8 +103,8 @@
         "ru": "⚠️ Внимание! Если у вас перестал работать TG Proxy:\n\nПопробуйте отключить параметр «TLS для CF-прокси и CF-worker» в настройках прокси - многим пользователям это уже помогло восстановить соединение.\n\n💬 Обсуждение и помощь на форуме АВТОРА:\nGitHub:\nhttps://github.com/Flowseal/tg-ws-proxy/issues/1668",
         "en": "⚠️ Attention! If TG Proxy has stopped working for you:\n\nTry disabling the \"TLS for CF-proxy and CF-worker\" option in your proxy settings - this has already helped many users restore their connection.\n\n💬 Discussion and help on the GitHub forum:\nhttps://github.com/Flowseal/tg-ws-proxy/issues/1668"
       }
-        },
-{
+    },
+    {
       "id": "2026-11-23!bagreport",
       "date": "2026-11-23",
       "type": "info",
@@ -117,7 +117,7 @@
         "en": "Hello everyone\n\nI noticed that some users are having trouble updating utilities from GitHub. If an update fails to download, here are two simple solutions:\n\n1️⃣ Disable autostart for the utility you want to update. Toggle its autostart switch off, completely restart Proximity, and try updating again. This resolves the issue in most cases.\n\n2️⃣ If the first method didn't work, GitHub servers haven't finished processing the newly uploaded release files yet, so the app temporarily can't fetch them. I try to release updates on the same day, so just wait a couple of hours and repeat step 1.\n\n🐞 If you still have questions or encounter any bugs, please report them here: https://github.com/shprttx/Proximity/issues\n\nThank you for using Proximity!"
       }
     },
-   {
+    {
       "id": "2026-12-03!ny-announce",
       "date": "2026-12-03",
       "type": "engine_update",
@@ -144,16 +144,29 @@
       }
     },
     {
-"id":"2026-12-25!january-announce",
-"date":"2026-12-25",
-"type":"info",
-"title": {
-"ru":"5 января: крупнейшее обновление Proximity",
-"en":"January 5: the biggest Proximity update"
+      "id": "2026-12-25!january-announce",
+      "date": "2026-12-25",
+      "type": "info",
+      "title": {
+        "ru": "5 января: крупнейшее обновление Proximity",
+        "en": "January 5: the biggest Proximity update"
       },
-"text": {
-"ru":"5 января собирается 1.14.0, самая жирная обнова Proximity за всё время!\n\nЧто вас ждет?\n\n- Новая тема и переделанный стиль всего приложения (в рамках новой темы конечно же)\n- Настройки стали более гибкими и получили обновлённый, аккуратный и структурированный вид\n- INCY Desktop будет в Proximity! Благодарим команду INCY за согласие и доверие\n\nСейчас делать ничего не надо: 5 января прога сама предложит обновиться, жмите и всё\n\nС наступающим!",
-"en":"1.14.0 lands on January 5, the biggest Proximity update so far!\n\nWhat to expect?\n\n- A new theme and a reworked style across the whole app (within the new theme, of course)\n- Settings are more flexible and have a refreshed, neat and structured look\n- INCY Desktop is coming to Proximity! Our thanks to the INCY team for their approval and trust\n\nNothing to do for now: on January 5 the app will offer the update itself, just hit the button\n\nHappy New Year!"
+      "text": {
+        "ru": "5 января собирается 1.14.0, самая жирная обнова Proximity за всё время!\n\nЧто вас ждет?\n\n- Новая тема и переделанный стиль всего приложения (в рамках новой темы конечно же)\n- Настройки стали более гибкими и получили обновлённый, аккуратный и структурированный вид\n- INCY Desktop будет в Proximity! Благодарим команду INCY за согласие и доверие\n\nСейчас делать ничего не надо: 5 января прога сама предложит обновиться, жмите и всё\n\nС наступающим!",
+        "en": "1.14.0 lands on January 5, the biggest Proximity update so far!\n\nWhat to expect?\n\n- A new theme and a reworked style across the whole app (within the new theme, of course)\n- Settings are more flexible and have a refreshed, neat and structured look\n- INCY Desktop is coming to Proximity! Our thanks to the INCY team for their approval and trust\n\nNothing to do for now: on January 5 the app will offer the update itself, just hit the button\n\nHappy New Year!"
+      }
+    },
+    {
+      "id": "2027-01-01!new-year",
+      "date": "2027-01-01",
+      "type": "info",
+      "title": {
+        "ru": "С Новым 2027 годом! 🎄",
+        "en": "Happy New Year 2027! 🎄"
+      },
+      "text": {
+        "ru": "Всем привет, с Новым годом! ☃️\n\nПервый релиз Proximity вышел 23 мая, и с того момента мы прошли немалый путь. Сейчас у проги уже больше 5 тысяч скачиваний, для меня это очень много, спасибо каждому.\n\nОтдельное спасибо моим друзьям которые рядом и мотивируют меня не останавливаться. И спасибо всем, кто поддерживает проект в соцсетях, например на Reddit. Это правда очень поддерживает.\n\nВ новом году буду стараться дальше. Проект бросать не собираюсь, буду улучшать приложение и добавлять в него новое.\n\nБерегите своих близких. Увидимся 5 января, всех с праздником! 🎄",
+        "en": "Hi everyone, Happy New Year! ☃️\n\nThe first Proximity release came out on May 23, and we have come a long way since then. The app now has more than 5 thousand downloads, which is a lot to me, thank you all.\n\nA special thank you to my friends: you are by my side and keep me motivated to carry on. And thanks to everyone who supports the project on social media, Reddit for example. It truly means a lot.\n\nI'll keep doing my best in the new year. I'm not going to abandon the project, I'll keep improving the app and adding new things to it.\n\nTake care of the people close to you. See you on January 5, happy holidays! 🎄"
       }
     }
   ]
